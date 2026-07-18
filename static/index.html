@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PT Evidence — Clinical Research Feed</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=Source+Serif+4:opsz,wght@8..60,400..700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/styles.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%231F6F5C'/><path d='M16 6 L26 24 H6 Z' fill='%23FAFBFC'/></svg>">
+</head>
+<body>
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="brand" href="#" data-nav="feed">
+      <svg class="brand-mark" viewBox="0 0 20 20" aria-hidden="true">
+        <path d="M10 2 L19 18 H1 Z" fill="currentColor"/>
+      </svg>
+      <span class="brand-name">PT&nbsp;Evidence</span>
+    </a>
+    <nav class="nav" aria-label="Primary">
+      <button class="nav-tab is-active" data-nav="feed">Research Feed</button>
+      <button class="nav-tab" data-nav="search">Clinical Search</button>
+    </nav>
+    <div class="trust-line">
+      <span class="trust-item">Sources: <strong>PubMed / MEDLINE only</strong></span>
+      <span class="trust-sep" aria-hidden="true"></span>
+      <span class="trust-item" id="ai-status">AI: checking…</span>
+    </div>
+  </div>
+</header>
+
+<main class="page">
+
+  <!-- ============================ FEED VIEW ============================ -->
+  <section id="view-feed" class="view">
+    <div class="view-head">
+      <div>
+        <h1>Latest evidence</h1>
+        <p class="view-sub">Orthopedics &amp; pelvic floor rehabilitation — validated records only.</p>
+      </div>
+      <div class="view-head-side">
+        <span class="updated" id="feed-updated"></span>
+        <button class="btn btn-primary" id="btn-refresh">Refresh feed</button>
+      </div>
+    </div>
+
+    <div class="toolbar" role="group" aria-label="Feed filters">
+      <div class="chip-row" id="category-chips">
+        <button class="chip is-active" data-category="">All</button>
+        <button class="chip chip-ortho" data-category="orthopedics">Orthopedics</button>
+        <button class="chip chip-pelvic" data-category="pelvic_floor">Pelvic floor</button>
+      </div>
+      <div class="toolbar-selects">
+        <label class="select-wrap">
+          <span>Study type</span>
+          <select id="feed-type">
+            <option value="">All types</option>
+          </select>
+        </label>
+        <label class="select-wrap">
+          <span>Published</span>
+          <select id="feed-days">
+            <option value="">Any time</option>
+            <option value="7">Past 7 days</option>
+            <option value="30">Past 30 days</option>
+            <option value="90">Past 90 days</option>
+          </select>
+        </label>
+      </div>
+    </div>
+
+    <div id="feed-notice"></div>
+    <div id="feed-list" class="card-list" aria-live="polite"></div>
+  </section>
+
+  <!-- =========================== SEARCH VIEW =========================== -->
+  <section id="view-search" class="view" hidden>
+    <div class="view-head">
+      <div>
+        <h1>Search recent clinical evidence</h1>
+        <p class="view-sub">
+          Evidence window: <strong>last 5 years</strong>
+          <span class="dot-sep" aria-hidden="true">·</span>
+          Approved academic databases only
+          <span class="dot-sep" aria-hidden="true">·</span>
+          Do not enter patient-identifiable information.
+        </p>
+      </div>
+    </div>
+
+    <form class="search-bar" id="search-form">
+      <input id="search-input" type="search" autocomplete="off" spellcheck="false"
+             placeholder="e.g. Achilles tendinopathy rehabilitation, postpartum urinary incontinence…"
+             aria-label="Search clinical evidence">
+      <button class="btn btn-primary" type="submit">Search</button>
+    </form>
+
+    <div class="toolbar toolbar-tight">
+      <div class="chip-row" id="search-type-chips">
+        <button class="chip is-active" data-type="">All studies</button>
+        <button class="chip" data-type="Systematic Review / Meta-analysis">Systematic reviews</button>
+        <button class="chip" data-type="Randomized Controlled Trial">RCTs</button>
+        <button class="chip" data-type="Clinical Practice Guideline">Guidelines</button>
+      </div>
+      <span class="result-count" id="search-count"></span>
+    </div>
+
+    <div id="search-notice">
+      <div class="empty-state">
+        <p class="empty-title">Search a pathology, intervention, or clinical question.</p>
+        <p>Results are retrieved live from PubMed, restricted to the last five years, and pass hard source-validation gates before they appear.</p>
+      </div>
+    </div>
+    <div id="search-list" class="card-list" aria-live="polite"></div>
+  </section>
+
+</main>
+
+<!-- ========================= ARTICLE DETAIL ========================= -->
+<div id="detail-overlay" class="overlay" hidden>
+  <div class="overlay-backdrop" data-close></div>
+  <article class="detail-panel" role="dialog" aria-modal="true" aria-labelledby="detail-title">
+    <button class="detail-close" data-close aria-label="Close">✕</button>
+    <div id="detail-body"><!-- filled by app.js --></div>
+  </article>
+</div>
+
+<footer class="site-foot">
+  <p>Private single-user research tool. Evidence discovery and summarization only — not a clinical decision support system. Always verify the original publication before clinical application.</p>
+</footer>
+
+<script src="/static/app.js"></script>
+</body>
+</html>
