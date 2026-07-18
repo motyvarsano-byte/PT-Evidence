@@ -135,8 +135,8 @@ class Store:
         with self._lock:
             rows = self._conn.execute(sql, params).fetchall()
         items = [(Article(**json.loads(d)), ec, cat) for d, ec, cat in rows]
-        items.sort(key=lambda t: (EVIDENCE_RANK.get(t[1], 99), t[0].pub_date), reverse=False)
-        # Within the same evidence class, newest first.
+        # Evidence hierarchy first; within the same class, newest first
+        # (two stable sorts: recency, then rank).
         items.sort(key=lambda t: t[0].pub_date, reverse=True)
         items.sort(key=lambda t: EVIDENCE_RANK.get(t[1], 99))
         return items
