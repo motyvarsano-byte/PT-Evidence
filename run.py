@@ -1,0 +1,62 @@
+"""PT Evidence — local entry point.
+
+    python run.py
+
+Then open http://127.0.0.1:8017
+
+Optional environment (or a `.env` file next to this script):
+    ANTHROPIC_API_KEY=sk-ant-...   enables AI clinical summaries
+    PT_EVIDENCE_MODEL=...          override the summary model (default claude-opus-4-8)
+    PT_EVIDENCE_EMAIL=...          contact email sent to NCBI (courtesy)
+"""
+from __future__ import annotations
+
+import os
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+HOST = "127.0.0.1"
+PORT = 8017
+
+
+def load_dotenv(path: Path) -> None:
+    """Tiny .env loader: KEY=VALUE lines, no quoting rules, env wins."""
+    if not path.exists():
+        return
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, _, value = line.partition("=")
+        key, value = key.strip(), value.strip().strip('"').strip("'")
+        if key and key not in os.environ:
+            os.environ[key] = value
+
+
+def build_app():
+    load_dotenv(ROOT / ".env")
+    # Imports happen after .env so PT_EVIDENCE_MODEL / API key are visible.
+    from app.evidence.pubmed_client import PubMedClient
+    from app.main import create_app
+    from app.store import Store
+    from app.summarizer import build_summarizer
+
+    data_dir = ROOT / "data"
+    data_dir.mkdir(exist_ok=True)
+    store = Store(data_dir / "pt_evidence.db")
+    pubmed = PubMedClient(
+        tool="pt-evidence",
+        email=os.environ.get("PT_EVIDENCE_EMAIL", "motyvarsano@gmail.com"),
+    )
+    summarizer = build_summarizer(store)
+    return create_app(store=store, pubmed=pubmed, summarizer=summarizer)
+
+
+app = build_app()
+
+
+if __name__ == "__main__":
+    import uvicorn
+
+    print(f"\n  PT Evidence running at http://{HOST}:{PORT}\n")
+    uvicorn.run(app, host=HOST, port=PORT, log_level="warning")
