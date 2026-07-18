@@ -1,9 +1,16 @@
 """RED-first tests for the deterministic parts of the PubMed client:
-query building (PT-relevance expansion) and esearch JSON parsing.
+query building (PT-relevance expansion), esearch parameter assembly, and
+esearch JSON parsing.
 
 The HTTP methods themselves are exercised by the live E2E script, not here.
 """
-from app.evidence.pubmed_client import build_search_term, parse_esearch_json
+from datetime import date
+
+from app.evidence.pubmed_client import (
+    build_esearch_params,
+    build_search_term,
+    parse_esearch_json,
+)
 
 
 def test_build_search_term_adds_pt_relevance_clause():
