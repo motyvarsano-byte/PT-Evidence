@@ -32,6 +32,7 @@ def _parse_article(node: ET.Element) -> Article:
         journal=_text(article_el, "./Journal/Title"),
         journal_iso=_text(article_el, "./Journal/ISOAbbreviation"),
         year=_year(article_el),
+        pub_date=_pub_date(article_el),
         publication_types=_publication_types(article_el),
         doi=_doi(node),
         authors=_authors(article_el),
