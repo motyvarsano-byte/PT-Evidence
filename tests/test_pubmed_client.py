@@ -40,3 +40,28 @@ def test_parse_esearch_json_handles_empty():
 
 def test_parse_esearch_json_handles_missing_keys():
     assert parse_esearch_json({}) == []
+
+
+def test_esearch_params_default_five_year_relevance_window():
+    params = build_esearch_params("knee pain", now=date(2026, 7, 18))
+    assert params["db"] == "pubmed"
+    assert params["sort"] == "relevance"
+    assert params["datetype"] == "pdat"
+    assert params["mindate"] == "2021/07/18"
+    assert params["maxdate"] == "2026/07/18"
+    assert "knee pain" in params["term"]
+
+
+def test_esearch_params_feed_mode_uses_days_window_and_date_sort():
+    params = build_esearch_params(
+        "knee pain", now=date(2026, 7, 18), window_days=180, sort="date"
+    )
+    assert params["sort"] == "date"
+    assert params["mindate"] == "2026/01/19"
+    assert params["maxdate"] == "2026/07/18"
+
+
+def test_esearch_params_leap_day_window_start_is_valid():
+    # 2024-02-29 minus 5 years must not crash on the nonexistent 2019-02-29.
+    params = build_esearch_params("knee pain", now=date(2024, 2, 29))
+    assert params["mindate"] == "2019/02/28"
