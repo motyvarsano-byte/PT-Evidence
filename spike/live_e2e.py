@@ -114,7 +114,7 @@ def main() -> int:
             for a in stats["ranked"][:3]:
                 ev = stats["class_by_pmid"][a.pmid].evidence_class
                 agg_classes[ev] += 1
-                print(f"     • [{ev}] {a.year}  PMID {a.pmid}")
+                print(f"     - [{ev}] {a.year}  PMID {a.pmid}")
                 print(f"       {a.title[:88]}")
                 print(f"       {a.url}  DOI={a.doi or '—'}")
 
