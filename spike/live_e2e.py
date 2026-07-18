@@ -116,7 +116,7 @@ def main() -> int:
                 agg_classes[ev] += 1
                 print(f"     - [{ev}] {a.year}  PMID {a.pmid}")
                 print(f"       {a.title[:88]}")
-                print(f"       {a.url}  DOI={a.doi or '—'}")
+                print(f"       {a.url}  DOI={a.doi or 'n/a'}")
 
     # ---- KPI verdict ------------------------------------------------------
     non_pubmed = [a for a in all_eligible if a.source != "PubMed"]
