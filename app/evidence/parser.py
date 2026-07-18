@@ -77,6 +77,46 @@ def _year(article_el: ET.Element | None) -> int | None:
         return None
 
 
+_MONTHS = {
+    "jan": 1, "feb": 2, "mar": 3, "apr": 4, "may": 5, "jun": 6,
+    "jul": 7, "aug": 8, "sep": 9, "oct": 10, "nov": 11, "dec": 12,
+}
+
+
+def _month_num(text: str | None) -> int:
+    if not text:
+        return 1
+    text = text.strip()
+    if text.isdigit():
+        num = int(text)
+        return num if 1 <= num <= 12 else 1
+    return _MONTHS.get(text[:3].lower(), 1)
+
+
+def _pub_date(article_el: ET.Element | None) -> str:
+    """Best-available ISO publication date. Prefers ArticleDate (full Y/M/D),
+    falls back to PubDate; missing month/day default to 01."""
+    if article_el is None:
+        return ""
+    ad = article_el.find("./ArticleDate")
+    if ad is not None:
+        year, month, day = ad.findtext("./Year"), ad.findtext("./Month"), ad.findtext("./Day")
+        if year and year.isdigit():
+            return f"{int(year):04d}-{_month_num(month):02d}-{int(day) if day and day.isdigit() else 1:02d}"
+    pubdate = article_el.find("./Journal/JournalIssue/PubDate")
+    if pubdate is None:
+        return ""
+    year_text = pubdate.findtext("./Year")
+    if not year_text:
+        match = _YEAR_RE.search(pubdate.findtext("./MedlineDate") or "")
+        year_text = match.group(0) if match else None
+    if not year_text:
+        return ""
+    day_text = pubdate.findtext("./Day")
+    day = int(day_text) if day_text and day_text.isdigit() else 1
+    return f"{int(year_text):04d}-{_month_num(pubdate.findtext('./Month')):02d}-{day:02d}"
+
+
 def _publication_types(article_el: ET.Element | None) -> list[str]:
     if article_el is None:
         return []
