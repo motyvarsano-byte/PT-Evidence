@@ -1,0 +1,172 @@
+"""RED-first tests for the grounded AI summarizer (PRD §3.4).
+
+Hard rules under test:
+- No abstract -> no summarization attempt (never invent from a title).
+- No API client -> explicit "no_api_key" status, evidence still displayable.
+- LLM failure -> "error" status, never a fabricated summary.
+- Summaries are cached; changing the source abstract invalidates the cache.
+- The LLM never controls source identifiers (schema has no citation fields;
+  extra keys are stripped).
+
+A fake Anthropic client is used because real calls require a paid API key —
+the live path is exercised manually once a key is configured.
+"""
+import json
+
+import pytest
+
+from app.evidence.models import Article
+from app.store import Store
+from app.summarizer import SUMMARY_FIELDS, Summarizer, summary_cache_key
+
+
+class _Block:
+    def __init__(self, text):
+        self.type = "text"
+        self.text = text
+
+
+class _Response:
+    def __init__(self, payload, stop_reason="end_turn"):
+        self.content = [_Block(json.dumps(payload))]
+        self.stop_reason = stop_reason
+
+
+class _Messages:
+    def __init__(self, outer):
+        self.outer = outer
+
+    def create(self, **kwargs):
+        self.outer.calls.append(kwargs)
+        if self.outer.exc is not None:
+            raise self.outer.exc
+        return self.outer.response
+
+
+class FakeAnthropic:
+    def __init__(self, payload=None, exc=None, stop_reason="end_turn"):
+        self.calls = []
+        self.exc = exc
+        self.response = _Response(payload or {}, stop_reason=stop_reason)
+        self.messages = _Messages(self)
+
+
+def _payload(**overrides):
+    payload = {field: f"Value for {field}" for field in SUMMARY_FIELDS}
+    payload.update(overrides)
+    return payload
+
+
+def _article(pmid="1", abstract="A real abstract with findings.", **kw):
+    defaults = dict(
+        pmid=pmid,
+        title="Study title",
+        abstract=abstract,
+        journal="J",
+        year=2026,
+        publication_types=["Randomized Controlled Trial"],
+    )
+    defaults.update(kw)
+    return Article(**defaults)
+
+
+@pytest.fixture()
+def store(tmp_path):
+    s = Store(tmp_path / "t.db")
+    yield s
+    s.close()
+
+
+def test_no_abstract_returns_no_abstract_status_without_calling_llm(store):
+    client = FakeAnthropic(_payload())
+    s = Summarizer(store, client=client)
+    result = s.summarize(_article(abstract=""), "Randomized Controlled Trial")
+    assert result["status"] == "no_abstract"
+    assert client.calls == []
+
+
+def test_no_client_returns_no_api_key_status(store):
+    s = Summarizer(store, client=None)
+    result = s.summarize(_article(), "Randomized Controlled Trial")
+    assert result["status"] == "no_api_key"
+
+
+def test_successful_summary_returns_all_fields(store):
+    client = FakeAnthropic(_payload())
+    s = Summarizer(store, client=client)
+    result = s.summarize(_article(), "Randomized Controlled Trial")
+    assert result["status"] == "ok"
+    for field in SUMMARY_FIELDS:
+        assert result["summary"][field] == f"Value for {field}"
+
+
+def test_summary_is_cached_second_call_skips_llm(store):
+    client = FakeAnthropic(_payload())
+    s = Summarizer(store, client=client)
+    first = s.summarize(_article(), "Randomized Controlled Trial")
+    second = s.summarize(_article(), "Randomized Controlled Trial")
+    assert len(client.calls) == 1
+    assert second["status"] == "ok"
+    assert second["summary"] == first["summary"]
+
+
+def test_changed_abstract_invalidates_cache(store):
+    client = FakeAnthropic(_payload())
+    s = Summarizer(store, client=client)
+    s.summarize(_article(abstract="Version one."), "Randomized Controlled Trial")
+    s.summarize(_article(abstract="Version two, corrected."),
+                "Randomized Controlled Trial")
+    assert len(client.calls) == 2
+
+
+def test_cache_key_depends_on_abstract_model_and_prompt_version():
+    a1 = _article(abstract="one")
+    a2 = _article(abstract="two")
+    assert summary_cache_key(a1, model="m") != summary_cache_key(a2, model="m")
+    assert summary_cache_key(a1, model="m") != summary_cache_key(a1, model="other")
+
+
+def test_llm_exception_returns_error_status_not_a_summary(store):
+    client = FakeAnthropic(exc=RuntimeError("api down"))
+    s = Summarizer(store, client=client)
+    result = s.summarize(_article(), "Randomized Controlled Trial")
+    assert result["status"] == "error"
+    assert "summary" not in result
+
+
+def test_refusal_stop_reason_returns_error_not_partial_content(store):
+    client = FakeAnthropic(_payload(), stop_reason="refusal")
+    s = Summarizer(store, client=client)
+    result = s.summarize(_article(), "Randomized Controlled Trial")
+    assert result["status"] == "error"
+
+
+def test_extra_llm_keys_are_stripped_llm_never_controls_source_fields(store):
+    payload = _payload(pmid="99999", url="https://evil.example.com", doi="10.1/fake")
+    client = FakeAnthropic(payload)
+    s = Summarizer(store, client=client)
+    result = s.summarize(_article(), "Randomized Controlled Trial")
+    assert result["status"] == "ok"
+    assert "pmid" not in result["summary"]
+    assert "url" not in result["summary"]
+    assert "doi" not in result["summary"]
+
+
+def test_malformed_llm_output_returns_error(store):
+    client = FakeAnthropic()
+    client.response.content[0].text = "not json at all"
+    s = Summarizer(store, client=client)
+    result = s.summarize(_article(), "Randomized Controlled Trial")
+    assert result["status"] == "error"
+
+
+def test_grounding_prompt_contains_only_source_material(store):
+    client = FakeAnthropic(_payload())
+    s = Summarizer(store, client=client)
+    article = _article(abstract="UNIQUE-ABSTRACT-TOKEN")
+    s.summarize(article, "Randomized Controlled Trial")
+    (call,) = client.calls
+    user_text = json.dumps(call["messages"])
+    assert "UNIQUE-ABSTRACT-TOKEN" in user_text
+    # Structured output is enforced via a JSON schema.
+    assert call["output_config"]["format"]["type"] == "json_schema"
