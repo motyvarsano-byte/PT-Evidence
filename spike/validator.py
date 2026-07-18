@@ -120,20 +120,28 @@ def _title_key(title: str) -> str:
     return _TITLE_NORM_RE.sub(" ", title.lower()).strip()
 
 
+def _dedup_keys(a: Article) -> list[str]:
+    """All identifiers by which `a` could match a duplicate (Rule E cascade)."""
+    keys = []
+    if a.pmid:
+        keys.append(f"pmid:{a.pmid}")
+    if a.doi:
+        keys.append(f"doi:{a.doi.lower()}")
+    if a.title:
+        keys.append(f"title:{_title_key(a.title)}|{a.year}")
+    return keys
+
+
 def deduplicate(articles: list[Article]) -> list[Article]:
-    """Rule E — dedup by PMID, then DOI, then normalized title + year."""
+    """Rule E — a record is a duplicate if it shares PMID, DOI, or normalized
+    title+year with one already kept."""
     seen: set[str] = set()
     unique: list[Article] = []
     for a in articles:
-        if a.pmid:
-            key = f"pmid:{a.pmid}"
-        elif a.doi:
-            key = f"doi:{a.doi.lower()}"
-        else:
-            key = f"title:{_title_key(a.title)}|{a.year}"
-        if key in seen:
+        keys = _dedup_keys(a)
+        if any(k in seen for k in keys):
             continue
-        seen.add(key)
+        seen.update(keys)
         unique.append(a)
     return unique
 
