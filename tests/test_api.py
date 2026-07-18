@@ -205,6 +205,20 @@ def test_summary_endpoint_404_for_unknown_article(store):
     assert _client(store).get("/api/article/zz/summary").status_code == 404
 
 
+def test_feed_item_carries_takeaway_once_summary_cached(store):
+    pubmed = FakePubMed(pages=[["1"], []], articles=[_article("1")])
+    summarizer = Summarizer(store, client=FakeAnthropic(_payload(takeaway="Short AI takeaway.")))
+    client = _client(store, pubmed=pubmed, summarizer=summarizer)
+    client.post("/api/refresh")
+
+    before = client.get("/api/feed").json()["items"][0]
+    assert before["ai_takeaway"] is None
+
+    client.get("/api/article/1/summary")
+    after = client.get("/api/feed").json()["items"][0]
+    assert after["ai_takeaway"] == "Short AI takeaway."
+
+
 # ---------------------------------------------------------------- ui shell
 
 def test_root_serves_the_app_shell(store):
