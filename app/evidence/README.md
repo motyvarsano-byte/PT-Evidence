@@ -27,7 +27,7 @@ python -m pytest tests/ -q
 ## Run the live end-to-end check (hits real PubMed)
 
 ```
-python -m spike.live_e2e
+python -m app.evidence.live_e2e
 ```
 
 Runs 6 clinical queries (3 Orthopedics + 3 Pelvic Floor), plus a negative

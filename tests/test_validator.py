@@ -9,9 +9,9 @@ from pathlib import Path
 
 import pytest
 
-from spike.models import Article
-from spike.parser import parse_efetch_xml
-from spike.validator import deduplicate, validate, validate_batch
+from app.evidence.models import Article
+from app.evidence.parser import parse_efetch_xml
+from app.evidence.validator import deduplicate, validate, validate_batch
 
 NOW = date(2026, 7, 18)
 FIXTURE = Path(__file__).parent / "fixtures" / "efetch_sample.xml"

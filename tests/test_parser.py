@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from spike.parser import parse_efetch_xml
+from app.evidence.parser import parse_efetch_xml
 
 FIXTURE = Path(__file__).parent / "fixtures" / "efetch_sample.xml"
 
@@ -102,3 +102,34 @@ def test_medline_date_year_is_extracted():
 
 def test_empty_result_set_returns_empty_list():
     assert parse_efetch_xml(b"<PubmedArticleSet></PubmedArticleSet>") == []
+
+
+def test_pub_date_from_article_date(by_pmid):
+    # ArticleDate (electronic) carries full Y/M/D — the most precise date.
+    assert by_pmid["42445160"].pub_date == "2026-06-29"
+    assert by_pmid["42275424"].pub_date == "2026-06-11"
+
+
+def test_pub_date_prefers_article_date_over_pubdate(by_pmid):
+    # 42430686 has both ArticleDate 2026-07-10 and PubDate 2026 Aug 11.
+    assert by_pmid["42430686"].pub_date == "2026-07-10"
+
+
+def test_pub_date_falls_back_to_pubdate_month_name(by_pmid):
+    # 41656643 has no ArticleDate; PubDate is Year=2026 Month=Feb (no day).
+    assert by_pmid["41656643"].pub_date == "2026-02-01"
+
+
+def test_pub_date_from_medline_date_year_only():
+    xml = b"""<?xml version="1.0"?>
+    <PubmedArticleSet><PubmedArticle><MedlineCitation>
+      <PMID>99999999</PMID>
+      <Article>
+        <Journal><Title>Test J</Title>
+          <JournalIssue><PubDate><MedlineDate>2021 Jan-Feb</MedlineDate></PubDate></JournalIssue>
+        </Journal>
+        <ArticleTitle>Year from MedlineDate</ArticleTitle>
+      </Article>
+    </MedlineCitation></PubmedArticle></PubmedArticleSet>"""
+    (article,) = parse_efetch_xml(xml)
+    assert article.pub_date == "2021-01-01"

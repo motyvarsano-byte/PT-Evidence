@@ -5,7 +5,7 @@ REAL PubMed E-utilities API, pushes every record through the same pipeline the
 product will use (retrieve -> parse -> dedup -> validate -> rank), and reports
 against the PRD KPIs.
 
-Run:  python -m spike.live_e2e
+Run:  python -m app.evidence.live_e2e
 """
 from __future__ import annotations
 
