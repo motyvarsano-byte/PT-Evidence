@@ -173,8 +173,16 @@ def main() -> int:
           f"100% provenance (PMID+title+year+URL): {len(bad_provenance)} violations")
     print(f"  [{'PASS' if not out_of_window else 'FAIL'}] "
           f"5-year window enforced: {len(out_of_window)} out-of-window leaks")
+    junk_filtered = neg["retrieved"] > 0 and len(neg["eligible"]) == 0
+    print(f"  [{'PASS' if junk_filtered else 'FAIL'}] "
+          f"Negative control: {neg_rejected}/{neg['retrieved']} junk records filtered, "
+          f"{len(neg['eligible'])} leaked")
 
-    ok = not (non_pubmed or bad_provenance or out_of_window) and len(all_eligible) > 0
+    ok = (
+        not (non_pubmed or bad_provenance or out_of_window)
+        and len(all_eligible) > 0
+        and junk_filtered
+    )
     print("\nRESULT:", "SPIKE PASSED" if ok else "SPIKE FAILED")
     return 0 if ok else 1
 
