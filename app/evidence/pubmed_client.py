@@ -7,7 +7,7 @@ ever touches this pipeline.
 from __future__ import annotations
 
 import time
-from datetime import date
+from datetime import date, timedelta
 
 import requests
 
