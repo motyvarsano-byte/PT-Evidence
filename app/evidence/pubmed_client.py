@@ -38,6 +38,41 @@ def parse_esearch_json(payload: dict) -> list[str]:
     return list(payload.get("esearchresult", {}).get("idlist", []))
 
 
+def _years_back(now: date, years: int) -> date:
+    try:
+        return date(now.year - years, now.month, now.day)
+    except ValueError:  # Feb 29 minus N years
+        return date(now.year - years, now.month, now.day - 1)
+
+
+def build_esearch_params(
+    query: str,
+    now: date,
+    window_years: int = 5,
+    window_days: int | None = None,
+    retmax: int = 20,
+    pt_relevance: bool = True,
+    sort: str = "relevance",
+) -> dict:
+    """Assemble esearch parameters. The publication-date window is always
+    applied at the source (PRD §3.2): rolling `window_years`, or `window_days`
+    for the recency-driven feed."""
+    if window_days is not None:
+        mindate = now - timedelta(days=window_days)
+    else:
+        mindate = _years_back(now, window_years)
+    return {
+        "db": "pubmed",
+        "term": build_search_term(query, pt_relevance=pt_relevance),
+        "retmax": str(retmax),
+        "retmode": "json",
+        "sort": sort,
+        "datetype": "pdat",
+        "mindate": mindate.strftime("%Y/%m/%d"),
+        "maxdate": now.strftime("%Y/%m/%d"),
+    }
+
+
 class PubMedClient:
     def __init__(
         self,
