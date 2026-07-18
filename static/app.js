@@ -1,0 +1,434 @@
+/* PT Evidence — single-page app over the validated evidence API.
+   No framework: state + render functions. All records shown here have
+   already passed the server's hard validation gates. */
+
+"use strict";
+
+const EVIDENCE_RANK = {
+  "Systematic Review / Meta-analysis": 1,
+  "Clinical Practice Guideline": 2,
+  "Randomized Controlled Trial": 3,
+  "Controlled Clinical Trial": 4,
+  "Cohort Study": 5,
+  "Other Study": 6,
+};
+
+const CATEGORY_LABELS = { orthopedics: "Orthopedics", pelvic_floor: "Pelvic floor" };
+
+const SUMMARY_SECTIONS = [
+  ["clinical_question", "Clinical question"],
+  ["study_design", "Study design"],
+  ["population", "Population"],
+  ["intervention", "Intervention / exposure"],
+  ["comparator", "Comparator"],
+  ["key_outcomes", "Key outcomes"],
+  ["main_findings", "Main findings"],
+  ["clinical_takeaways", "Clinical takeaways for PT"],
+  ["limitations", "Limitations / cautions"],
+];
+
+const state = {
+  view: "feed",
+  feed: { category: "", days: "", type: "", items: [], loaded: false },
+  search: { q: "", type: "", items: [], searched: false, windowText: "" },
+  refreshing: false,
+};
+
+const $ = (sel) => document.querySelector(sel);
+
+function esc(text) {
+  const div = document.createElement("div");
+  div.textContent = text == null ? "" : String(text);
+  return div.innerHTML;
+}
+
+async function api(path, options) {
+  const resp = await fetch(path, options);
+  const body = await resp.json().catch(() => ({}));
+  if (!resp.ok) {
+    const detail = body.detail || `Request failed (${resp.status})`;
+    throw new Error(detail);
+  }
+  return body;
+}
+
+/* ------------------------------------------------------------ shared UI */
+
+function pyramidGlyph(evidenceClass) {
+  const rank = EVIDENCE_RANK[evidenceClass] || 6;
+  const widths = [10, 16, 22, 28, 34, 40];
+  const bars = widths
+    .map((w, i) => `<span style="width:${w}px" class="${i === rank - 1 ? "lit" : ""}"></span>`)
+    .join("");
+  return `<div class="pyramid" title="Evidence hierarchy — level ${rank} of 6" aria-hidden="true">${bars}</div>`;
+}
+
+function cardHtml(item, { showCategory }) {
+  const meta = [
+    item.journal ? `<span>${esc(item.journal)}</span>` : "",
+    item.year ? `<span>${esc(item.year)}</span>` : "",
+    `<span>${esc(item.source)}</span>`,
+    `<span class="id">PMID ${esc(item.pmid)}</span>`,
+    item.doi ? `<span class="id">DOI ${esc(item.doi)}</span>` : "",
+  ].filter(Boolean).join("");
+
+  const takeaway = item.ai_takeaway
+    ? `<div class="takeaway"><span class="label">AI clinical takeaway</span>${esc(item.ai_takeaway)}</div>`
+    : `<p class="takeaway-none">AI takeaway not yet generated — open the summary to create one.</p>`;
+
+  const catTag = showCategory && item.category
+    ? `<span class="cat-tag cat-${esc(item.category)}">${esc(CATEGORY_LABELS[item.category] || item.category)}</span>`
+    : "";
+
+  return `
+  <article class="card" style="animation-delay:${Math.min(item._i * 40, 400)}ms">
+    <div class="spine">
+      ${pyramidGlyph(item.evidence_class)}
+      <span class="spine-rank">L${EVIDENCE_RANK[item.evidence_class] || 6}</span>
+    </div>
+    <div class="card-body">
+      <div class="card-top">
+        <span class="evidence-label">${esc(item.evidence_class)}</span>
+        ${catTag}
+      </div>
+      <h2 class="card-title"><button data-pmid="${esc(item.pmid)}">${esc(item.title)}</button></h2>
+      <div class="card-meta">${meta}</div>
+      ${takeaway}
+      <div class="card-actions">
+        <button class="btn btn-small btn-primary" data-pmid="${esc(item.pmid)}">View summary</button>
+        <a class="btn btn-small btn-link" href="${esc(item.url)}" target="_blank" rel="noopener">Original source ↗</a>
+      </div>
+    </div>
+  </article>`;
+}
+
+function renderList(container, items, { showCategory }) {
+  items.forEach((item, i) => (item._i = i));
+  container.innerHTML = items.map((item) => cardHtml(item, { showCategory })).join("");
+  container.querySelectorAll("button[data-pmid]").forEach((btn) =>
+    btn.addEventListener("click", () => openDetail(btn.dataset.pmid))
+  );
+}
+
+function skeletons(n) {
+  return Array.from({ length: n }, () => '<div class="skeleton"></div>').join("");
+}
+
+function notice(kind, html, withSpinner = false) {
+  return `<div class="notice ${kind}">${withSpinner ? '<div class="spinner"></div>' : ""}<div>${html}</div></div>`;
+}
+
+/* ------------------------------------------------------------ navigation */
+
+function setView(view) {
+  state.view = view;
+  $("#view-feed").hidden = view !== "feed";
+  $("#view-search").hidden = view !== "search";
+  document.querySelectorAll(".nav-tab").forEach((tab) =>
+    tab.classList.toggle("is-active", tab.dataset.nav === view)
+  );
+  if (view === "search") $("#search-input").focus();
+}
+
+document.querySelectorAll("[data-nav]").forEach((el) =>
+  el.addEventListener("click", (event) => {
+    event.preventDefault();
+    setView(el.dataset.nav);
+  })
+);
+
+/* ------------------------------------------------------------ status */
+
+async function loadStatus() {
+  try {
+    const status = await api("/api/status");
+    const el = $("#ai-status");
+    if (status.ai === "ready") {
+      el.textContent = "AI summaries: on";
+      el.className = "trust-item ready";
+    } else {
+      el.textContent = "AI summaries: key missing";
+      el.className = "trust-item off";
+      el.title = "Set ANTHROPIC_API_KEY (see README) to enable AI clinical summaries.";
+    }
+    const select = $("#feed-type");
+    Object.keys(EVIDENCE_RANK).forEach((cls) => {
+      const opt = document.createElement("option");
+      opt.value = cls;
+      opt.textContent = cls;
+      select.appendChild(opt);
+    });
+  } catch {
+    $("#ai-status").textContent = "AI: unavailable";
+  }
+}
+
+/* ------------------------------------------------------------ feed */
+
+function fmtRefresh(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  return `Updated ${d.toLocaleDateString()} ${d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
+}
+
+async function loadFeed({ autoRefresh = true } = {}) {
+  const list = $("#feed-list");
+  const noticeEl = $("#feed-notice");
+  list.innerHTML = skeletons(3);
+  try {
+    const params = new URLSearchParams();
+    if (state.feed.category) params.set("category", state.feed.category);
+    if (state.feed.days) params.set("days", state.feed.days);
+    if (state.feed.type) params.set("evidence_class", state.feed.type);
+    const data = await api(`/api/feed?${params}`);
+    $("#feed-updated").textContent = fmtRefresh(data.last_refresh);
+
+    const noFiltersActive = !state.feed.category && !state.feed.days && !state.feed.type;
+    if (autoRefresh && data.stale && noFiltersActive && !state.refreshing) {
+      refreshFeed({ auto: true });
+      return;
+    }
+
+    noticeEl.innerHTML = "";
+    if (data.items.length === 0) {
+      list.innerHTML = "";
+      noticeEl.innerHTML = `
+        <div class="empty-state">
+          <p class="empty-title">No studies in the feed yet.</p>
+          <p>${data.stale
+            ? 'Use <strong>Refresh feed</strong> to retrieve the latest validated research from PubMed.'
+            : "No validated studies match the current filters. Broaden the study type or date window."}</p>
+        </div>`;
+      return;
+    }
+    renderList(list, data.items, { showCategory: true });
+  } catch (err) {
+    list.innerHTML = "";
+    noticeEl.innerHTML = notice(
+      "error",
+      `<strong>Feed unavailable.</strong> ${esc(err.message)}`
+    );
+  }
+}
+
+async function refreshFeed({ auto = false } = {}) {
+  if (state.refreshing) return;
+  state.refreshing = true;
+  const btn = $("#btn-refresh");
+  btn.disabled = true;
+  $("#feed-notice").innerHTML = notice(
+    "info",
+    auto
+      ? "Retrieving the latest validated research from PubMed — first load can take up to a minute."
+      : "Refreshing feed from PubMed…",
+    true
+  );
+  $("#feed-list").innerHTML = skeletons(3);
+  try {
+    const result = await api("/api/refresh", { method: "POST" });
+    const total = Object.values(result.new).reduce((a, b) => a + b, 0);
+    $("#feed-notice").innerHTML = total > 0
+      ? notice("info", `${total} new stud${total === 1 ? "y" : "ies"} added to the feed.`)
+      : "";
+  } catch (err) {
+    $("#feed-notice").innerHTML = notice(
+      "error",
+      `<strong>PubMed retrieval failed — feed not updated.</strong> Cached validated results are still shown. ${esc(err.message)}`
+    );
+  } finally {
+    state.refreshing = false;
+    btn.disabled = false;
+    await loadFeed({ autoRefresh: false });
+  }
+}
+
+$("#btn-refresh").addEventListener("click", () => refreshFeed());
+
+$("#category-chips").addEventListener("click", (event) => {
+  const chip = event.target.closest(".chip");
+  if (!chip) return;
+  state.feed.category = chip.dataset.category;
+  $("#category-chips").querySelectorAll(".chip").forEach((c) =>
+    c.classList.toggle("is-active", c === chip)
+  );
+  loadFeed({ autoRefresh: false });
+});
+
+$("#feed-type").addEventListener("change", (event) => {
+  state.feed.type = event.target.value;
+  loadFeed({ autoRefresh: false });
+});
+
+$("#feed-days").addEventListener("change", (event) => {
+  state.feed.days = event.target.value;
+  loadFeed({ autoRefresh: false });
+});
+
+/* ------------------------------------------------------------ search */
+
+async function runSearch() {
+  const q = $("#search-input").value.trim();
+  if (!q) return;
+  state.search.q = q;
+  state.search.searched = true;
+  const list = $("#search-list");
+  const noticeEl = $("#search-notice");
+  $("#search-count").textContent = "";
+  noticeEl.innerHTML = notice("info", `Searching PubMed for “${esc(q)}” — last 5 years, validated sources only…`, true);
+  list.innerHTML = skeletons(3);
+  try {
+    const params = new URLSearchParams({ q });
+    if (state.search.type) params.set("evidence_class", state.search.type);
+    const data = await api(`/api/search?${params}`);
+    noticeEl.innerHTML = "";
+    $("#search-count").textContent =
+      `${data.count} qualifying stud${data.count === 1 ? "y" : "ies"} · window ${data.window_start} → ${data.window_end}`;
+    if (data.items.length === 0) {
+      list.innerHTML = "";
+      noticeEl.innerHTML = `
+        <div class="empty-state">
+          <p class="empty-title">No qualifying evidence meeting the current source, date, and quality criteria was found.</p>
+          <p>Lower-quality web content is never substituted. Try broader clinical terminology or remove the study-type filter.</p>
+        </div>`;
+      return;
+    }
+    renderList(list, data.items, { showCategory: false });
+  } catch (err) {
+    list.innerHTML = "";
+    noticeEl.innerHTML = notice(
+      "error",
+      `<strong>PubMed retrieval failed.</strong> ${esc(err.message)} No fallback web results are shown.`
+    );
+  }
+}
+
+$("#search-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  runSearch();
+});
+
+$("#search-type-chips").addEventListener("click", (event) => {
+  const chip = event.target.closest(".chip");
+  if (!chip) return;
+  state.search.type = chip.dataset.type;
+  $("#search-type-chips").querySelectorAll(".chip").forEach((c) =>
+    c.classList.toggle("is-active", c === chip)
+  );
+  if (state.search.searched) runSearch();
+});
+
+/* ------------------------------------------------------------ detail */
+
+function provenanceHtml(article) {
+  const rows = [
+    ["Journal", article.journal ? `${esc(article.journal)}${article.year ? " · " + esc(article.year) : ""}` : esc(article.year || "")],
+    ["Authors", article.authors && article.authors.length
+      ? esc(article.authors.slice(0, 6).join(", ")) + (article.authors.length > 6 ? " et al." : "")
+      : ""],
+    ["Source", `${esc(article.source)} (approved academic database)`],
+    ["PMID", `<span class="id">${esc(article.pmid)}</span>`],
+    ["DOI", article.doi ? `<span class="id">${esc(article.doi)}</span>` : ""],
+  ].filter(([, v]) => v);
+
+  return `
+  <div class="provenance">
+    ${rows.map(([k, v]) => `<div class="row"><span class="k">${k}</span><span class="v">${v}</span></div>`).join("")}
+    <div class="row"><span class="k"></span>
+      <a class="source-link" href="${esc(article.url)}" target="_blank" rel="noopener">View original publication ↗</a>
+    </div>
+  </div>`;
+}
+
+function summaryHtml(summary) {
+  return `
+  <div class="summary-grid">
+    ${SUMMARY_SECTIONS.map(([key, label]) => `
+      <div class="summary-item">
+        <h3>${label}</h3>
+        <p>${esc(summary[key])}</p>
+      </div>`).join("")}
+  </div>
+  <p class="ai-disclaimer">AI-generated summary based on available source material.
+  Verify the original publication before clinical application.</p>`;
+}
+
+async function openDetail(pmid) {
+  const overlay = $("#detail-overlay");
+  const body = $("#detail-body");
+  overlay.hidden = false;
+  document.body.style.overflow = "hidden";
+  body.innerHTML = '<div class="gen-state"><div class="spinner"></div>Loading validated source record…</div>';
+
+  let article;
+  try {
+    article = await api(`/api/article/${encodeURIComponent(pmid)}`);
+  } catch (err) {
+    body.innerHTML = notice("error", `<strong>Could not load this record.</strong> ${esc(err.message)}`);
+    return;
+  }
+
+  body.innerHTML = `
+    <div class="detail-evidence evidence-label">${esc(article.evidence_class)}</div>
+    <h2 class="detail-title" id="detail-title">${esc(article.title)}</h2>
+    ${provenanceHtml(article)}
+    <div class="section-label">AI clinical summary</div>
+    <div id="detail-summary">
+      <div class="gen-state"><div class="spinner"></div>
+        Generating a grounded summary from the source abstract — this can take up to a minute the first time.
+      </div>
+    </div>
+    ${article.abstract ? `
+      <div class="section-label">Source abstract (verbatim from PubMed)</div>
+      <div class="abstract-block">${esc(article.abstract)}</div>` : ""}
+  `;
+
+  const summaryEl = $("#detail-summary");
+  try {
+    const result = await api(`/api/article/${encodeURIComponent(pmid)}/summary`);
+    if (result.status === "ok") {
+      summaryEl.innerHTML = summaryHtml(result.summary);
+      refreshOpenListsTakeaway();
+    } else if (result.status === "no_abstract") {
+      summaryEl.innerHTML = notice("warn",
+        "<strong>Insufficient source text available for reliable AI summarization.</strong> " +
+        "This record has no abstract; review the original publication directly.");
+    } else if (result.status === "no_api_key") {
+      summaryEl.innerHTML = notice("warn",
+        "<strong>AI summaries are not configured.</strong> Set <code>ANTHROPIC_API_KEY</code> " +
+        "(see README) and restart the app to enable grounded clinical summaries. " +
+        "The validated source record above is unaffected.");
+    } else {
+      summaryEl.innerHTML = notice("error",
+        "<strong>AI summarization failed.</strong> The validated source record is still shown — " +
+        "use the original publication link above. Try again later.");
+    }
+  } catch (err) {
+    summaryEl.innerHTML = notice("error",
+      `<strong>AI summarization failed.</strong> ${esc(err.message)}`);
+  }
+}
+
+function refreshOpenListsTakeaway() {
+  // A summary was just generated: refresh the visible list so the card
+  // picks up its new AI takeaway.
+  if (state.view === "feed") loadFeed({ autoRefresh: false });
+  else if (state.search.searched) runSearch();
+}
+
+function closeDetail() {
+  $("#detail-overlay").hidden = true;
+  document.body.style.overflow = "";
+}
+
+document.querySelectorAll("[data-close]").forEach((el) =>
+  el.addEventListener("click", closeDetail)
+);
+
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && !$("#detail-overlay").hidden) closeDetail();
+});
+
+/* ------------------------------------------------------------ boot */
+
+loadStatus();
+loadFeed();
