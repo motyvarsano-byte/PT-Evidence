@@ -144,6 +144,14 @@ def main() -> int:
                 print(f"       {a.title[:88]}")
                 print(f"       {a.url}  DOI={a.doi or 'n/a'}")
 
+    # ---- Negative control: junk from real PubMed must be filtered ---------
+    print("\n############ NEGATIVE CONTROL (excluded/retracted) ############")
+    neg = run_negative_control(client, now)
+    neg_rejected = neg["retrieved"] - len(neg["eligible"])
+    print(f"   retrieved (editorials/letters/comments/retractions) = {neg['retrieved']}")
+    print(f"   filtered out = {neg_rejected}   leaked through = {len(neg['eligible'])}")
+    print(f"   rejection reasons: {dict(sorted(neg['reason_counts'].items()))}")
+
     # ---- KPI verdict ------------------------------------------------------
     non_pubmed = [a for a in all_eligible if a.source != "PubMed"]
     bad_provenance = [a for a in all_eligible if not _provenance_ok(a)]
