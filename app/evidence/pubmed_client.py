@@ -121,21 +121,21 @@ class PubMedClient:
         query: str,
         now: date,
         window_years: int = 5,
+        window_days: int | None = None,
         retmax: int = 20,
         pt_relevance: bool = True,
+        sort: str = "relevance",
     ) -> list[str]:
         """Return PMIDs for `query`, restricted at source to the rolling window."""
-        mindate = date(now.year - window_years, now.month, now.day)
-        params = {
-            "db": "pubmed",
-            "term": build_search_term(query, pt_relevance=pt_relevance),
-            "retmax": str(retmax),
-            "retmode": "json",
-            "sort": "relevance",
-            "datetype": "pdat",
-            "mindate": mindate.strftime("%Y/%m/%d"),
-            "maxdate": now.strftime("%Y/%m/%d"),
-        }
+        params = build_esearch_params(
+            query,
+            now=now,
+            window_years=window_years,
+            window_days=window_days,
+            retmax=retmax,
+            pt_relevance=pt_relevance,
+            sort=sort,
+        )
         return parse_esearch_json(self._get("esearch.fcgi", params).json())
 
     def efetch(self, pmids: list[str]) -> list[Article]:
