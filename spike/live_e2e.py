@@ -101,7 +101,7 @@ def main() -> int:
             agg_reasons.update(stats["reason_counts"])
             all_eligible.extend(stats["eligible"])
 
-            print(f"\n▶ QUERY: {query}")
+            print(f"\n>> QUERY: {query}")
             print(
                 f"   retrieved={stats['retrieved']}  unique={stats['unique']}  "
                 f"eligible={len(stats['eligible'])}"
