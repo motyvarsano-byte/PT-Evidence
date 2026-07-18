@@ -17,6 +17,9 @@ class Article:
     journal: str = ""
     journal_iso: str = ""
     year: int | None = None
+    # Best-available full publication date (ISO yyyy-mm-dd); missing month/day
+    # default to 01. Used for feed recency windows, never for validation.
+    pub_date: str = ""
     publication_types: list[str] = field(default_factory=list)
     doi: str | None = None
     authors: list[str] = field(default_factory=list)
