@@ -66,6 +66,32 @@ def run_query(client: PubMedClient, query: str, now: date) -> dict:
     }
 
 
+def run_negative_control(client: PubMedClient, now: date) -> dict:
+    """Deliberately retrieve excluded/retracted content from REAL PubMed and
+    confirm the validator filters all of it out (proves the gate fires on live
+    data, not just on the offline fixture)."""
+    term = (
+        "physiotherapy AND (Editorial[ptyp] OR Letter[ptyp] OR Comment[ptyp] "
+        "OR Retracted Publication[ptyp])"
+    )
+    pmids = client.esearch(term, now=now, retmax=30, pt_relevance=False)
+    time.sleep(COURTESY_DELAY)
+    articles = client.efetch(pmids) if pmids else []
+    time.sleep(COURTESY_DELAY)
+
+    results = validate_batch(articles, now=now)
+    eligible = [a for a, r in results if r.eligible]
+    reason_counts: Counter[str] = Counter()
+    for _, r in results:
+        for reason in r.reasons:
+            reason_counts[reason] += 1
+    return {
+        "retrieved": len(articles),
+        "eligible": eligible,
+        "reason_counts": reason_counts,
+    }
+
+
 def _provenance_ok(article) -> bool:
     return bool(
         article.source == "PubMed"
