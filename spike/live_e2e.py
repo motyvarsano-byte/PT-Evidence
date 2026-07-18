@@ -141,7 +141,7 @@ def main() -> int:
           f"5-year window enforced: {len(out_of_window)} out-of-window leaks")
 
     ok = not (non_pubmed or bad_provenance or out_of_window) and len(all_eligible) > 0
-    print("\nRESULT:", "SPIKE PASSED ✅" if ok else "SPIKE FAILED ❌")
+    print("\nRESULT:", "SPIKE PASSED" if ok else "SPIKE FAILED")
     return 0 if ok else 1
 
 
