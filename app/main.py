@@ -1,0 +1,151 @@
+"""FastAPI application: JSON API + static UI shell.
+
+All evidence flows through the validated pipeline (app.pipeline). A PubMed
+outage returns an explicit 502 — the API never substitutes web content or
+fabricated records (PRD §4.4).
+"""
+from __future__ import annotations
+
+from datetime import date, datetime, timedelta
+from pathlib import Path
+
+from fastapi import FastAPI, HTTPException, Query
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+
+from .evidence.models import Article
+from .pipeline import CATEGORIES, refresh_feed, run_search
+from .store import Store
+from .summarizer import Summarizer, summary_cache_key
+
+STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
+FEED_STALE_HOURS = 24
+WINDOW_YEARS = 5
+
+
+def _serialize(article: Article, evidence_class: str, category: str | None,
+               store: Store, summarizer: Summarizer) -> dict:
+    cached = store.get_summary(
+        article.pmid, cache_key=summary_cache_key(article, model=summarizer.model)
+    )
+    return {
+        "pmid": article.pmid,
+        "title": article.title,
+        "journal": article.journal or article.journal_iso,
+        "year": article.year,
+        "pub_date": article.pub_date,
+        "evidence_class": evidence_class,
+        "category": category,
+        "doi": article.doi,
+        "authors": article.authors,
+        "source": article.source,
+        "url": article.url,
+        "has_abstract": bool(article.abstract.strip()),
+        "ai_takeaway": (cached or {}).get("takeaway"),
+    }
+
+
+def _feed_is_stale(last_refresh: str | None) -> bool:
+    if not last_refresh:
+        return True
+    try:
+        return datetime.now() - datetime.fromisoformat(last_refresh) > timedelta(
+            hours=FEED_STALE_HOURS
+        )
+    except ValueError:
+        return True
+
+
+def create_app(store: Store, pubmed, summarizer: Summarizer) -> FastAPI:
+    app = FastAPI(title="PT Evidence", docs_url=None, redoc_url=None)
+
+    @app.get("/api/status")
+    def status():
+        return {
+            "ai": "ready" if summarizer.available else "no_api_key",
+            "model": summarizer.model,
+            "last_refresh": store.get_meta("last_feed_refresh"),
+            "categories": [
+                {"slug": slug, "label": cfg["label"]} for slug, cfg in CATEGORIES.items()
+            ],
+            "window_years": WINDOW_YEARS,
+        }
+
+    @app.get("/api/feed")
+    def feed(
+        category: str | None = None,
+        days: int | None = Query(default=None, ge=1, le=365),
+        evidence_class: str | None = None,
+    ):
+        items = store.get_feed(category=category, days=days, evidence_class=evidence_class)
+        last_refresh = store.get_meta("last_feed_refresh")
+        return {
+            "items": [
+                _serialize(a, ec, cat, store, summarizer) for a, ec, cat in items
+            ],
+            "last_refresh": last_refresh,
+            "stale": _feed_is_stale(last_refresh),
+        }
+
+    @app.post("/api/refresh")
+    def refresh():
+        try:
+            counts = refresh_feed(pubmed, store)
+        except Exception as exc:
+            raise HTTPException(
+                status_code=502,
+                detail=f"PubMed retrieval failed — feed not updated. ({exc})",
+            )
+        return {"new": counts, "last_refresh": store.get_meta("last_feed_refresh")}
+
+    @app.get("/api/search")
+    def search(q: str, evidence_class: str | None = None):
+        query = q.strip()
+        if not query:
+            raise HTTPException(status_code=400, detail="Search query is required.")
+        now = date.today()
+        try:
+            result = run_search(pubmed, store, query, now=now)
+        except Exception as exc:
+            raise HTTPException(
+                status_code=502,
+                detail=f"PubMed retrieval failed — no results substituted. ({exc})",
+            )
+        pairs = result.articles
+        if evidence_class:
+            pairs = [(a, ec) for a, ec in pairs if ec == evidence_class]
+        return {
+            "query": query,
+            "count": len(pairs),
+            "from_cache": result.from_cache,
+            "window_years": WINDOW_YEARS,
+            "window_start": (now - timedelta(days=365 * WINDOW_YEARS)).isoformat(),
+            "window_end": now.isoformat(),
+            "items": [_serialize(a, ec, None, store, summarizer) for a, ec in pairs],
+        }
+
+    @app.get("/api/article/{pmid}")
+    def article_detail(pmid: str):
+        record = store.get_article(pmid)
+        if record is None:
+            raise HTTPException(status_code=404, detail="Article not found.")
+        article, evidence_class = record
+        payload = _serialize(article, evidence_class, None, store, summarizer)
+        payload["abstract"] = article.abstract
+        payload["mesh_terms"] = article.mesh_terms
+        return payload
+
+    @app.get("/api/article/{pmid}/summary")
+    def article_summary(pmid: str):
+        record = store.get_article(pmid)
+        if record is None:
+            raise HTTPException(status_code=404, detail="Article not found.")
+        article, evidence_class = record
+        return summarizer.summarize(article, evidence_class)
+
+    @app.get("/")
+    def index():
+        return FileResponse(STATIC_DIR / "index.html")
+
+    app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+    return app
