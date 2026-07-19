@@ -55,6 +55,7 @@
   --ortho-soft: #e8f0f8;
   --pelvic: #8a4f77;
   --pelvic-soft: #f5ecf2;
+  --on-cat: #ffffff;
 
   /* Semantic (notices) */
   --info-bg: #e9f2f0;   --info-line: #bcdcd4;  --info-ink: #135c50;
@@ -110,6 +111,7 @@
     --ortho-soft: #16283c;
     --pelvic: #d199bd;
     --pelvic-soft: #2d2029;
+    --on-cat: #08131c;
 
     --info-bg: #11302b;   --info-line: #24504a;  --info-ink: #8fded1;
     --warn-bg: #2c2410;   --warn-line: #57491d;  --warn-ink: #e6c469;
@@ -415,8 +417,8 @@ select:focus-visible, input:focus-visible, .detail-close:focus-visible,
   box-shadow: var(--shadow-md);
 }
 
-.chip-ortho.is-active { background: var(--ortho); border-color: var(--ortho); color: #fff; }
-.chip-pelvic.is-active { background: var(--pelvic); border-color: var(--pelvic); color: #fff; }
+.chip-ortho.is-active { background: var(--ortho); border-color: var(--ortho); color: var(--on-cat); }
+.chip-pelvic.is-active { background: var(--pelvic); border-color: var(--pelvic); color: var(--on-cat); }
 
 .toolbar-selects { display: flex; gap: 12px; flex-wrap: wrap; }
 
@@ -670,7 +672,7 @@ select:focus-visible, input:focus-visible, .detail-close:focus-visible,
 }
 
 .takeaway .label {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: 6px;
   font-size: 10px;
@@ -678,7 +680,7 @@ select:focus-visible, input:focus-visible, .detail-close:focus-visible,
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--accent-strong);
-  margin-bottom: 5px;
+  margin-bottom: 6px;
 }
 
 .takeaway .label .icon { font-size: 12px; }
