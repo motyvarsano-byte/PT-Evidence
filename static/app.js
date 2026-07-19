@@ -75,47 +75,58 @@ async function api(path, options) {
 
 function pyramidGlyph(evidenceClass) {
   const rank = EVIDENCE_RANK[evidenceClass] || 6;
-  const widths = [10, 16, 22, 28, 34, 40];
+  const widths = [9, 13, 17, 21, 25, 29];
   const bars = widths
     .map((w, i) => `<span style="width:${w}px" class="${i === rank - 1 ? "lit" : ""}"></span>`)
     .join("");
-  return `<div class="pyramid" title="Evidence hierarchy — level ${rank} of 6" aria-hidden="true">${bars}</div>`;
+  return `<span class="pyramid" style="--rail: var(--ev-${rank})" title="Evidence hierarchy — level ${rank} of 6" aria-hidden="true">${bars}</span>`;
 }
 
 function cardHtml(item, { showCategory }) {
-  const meta = [
-    item.journal ? `<span>${esc(item.journal)}</span>` : "",
-    item.year ? `<span>${esc(item.year)}</span>` : "",
-    `<span>${esc(item.source)}</span>`,
+  const rank = EVIDENCE_RANK[item.evidence_class] || 6;
+
+  const metaText = [
+    item.journal ? esc(item.journal) : "",
+    item.year ? esc(item.year) : "",
+    esc(item.source),
+  ].filter(Boolean)
+   .map((part, i) => `${i ? '<span class="sep">·</span>' : ""}<span>${part}</span>`)
+   .join("");
+
+  const ids = [
     `<span class="id">PMID ${esc(item.pmid)}</span>`,
     item.doi ? `<span class="id">DOI ${esc(item.doi)}</span>` : "",
   ].filter(Boolean).join("");
 
+  const meta = metaText + (ids ? `${metaText ? '<span class="sep">·</span>' : ""}${ids}` : "");
+
   const takeaway = item.ai_takeaway
-    ? `<div class="takeaway"><span class="label">AI clinical takeaway</span>${esc(item.ai_takeaway)}</div>`
-    : `<p class="takeaway-none">AI takeaway not yet generated — open the summary to create one.</p>`;
+    ? `<div class="takeaway"><span class="label">${ICONS.spark}AI clinical takeaway</span>${esc(item.ai_takeaway)}</div>`
+    : `<p class="takeaway-none">${ICONS.plus}AI takeaway not yet generated — open the summary to create one.</p>`;
 
   const catTag = showCategory && item.category
     ? `<span class="cat-tag cat-${esc(item.category)}">${esc(CATEGORY_LABELS[item.category] || item.category)}</span>`
     : "";
 
   return `
-  <article class="card" style="animation-delay:${Math.min(item._i * 40, 400)}ms">
-    <div class="spine">
-      ${pyramidGlyph(item.evidence_class)}
-      <span class="spine-rank">L${EVIDENCE_RANK[item.evidence_class] || 6}</span>
-    </div>
+  <article class="card" data-level="${rank}" style="animation-delay:${Math.min(item._i * 45, 400)}ms">
     <div class="card-body">
       <div class="card-top">
-        <span class="evidence-label">${esc(item.evidence_class)}</span>
+        <span class="evidence">
+          ${pyramidGlyph(item.evidence_class)}
+          <span class="evidence-meta">
+            <span class="evidence-label">${esc(item.evidence_class)}</span>
+            <span class="evidence-level">L${rank}</span>
+          </span>
+        </span>
         ${catTag}
       </div>
       <h2 class="card-title"><button data-pmid="${esc(item.pmid)}">${esc(item.title)}</button></h2>
       <div class="card-meta">${meta}</div>
       ${takeaway}
       <div class="card-actions">
-        <button class="btn btn-small btn-primary" data-pmid="${esc(item.pmid)}">View summary</button>
-        <a class="btn btn-small btn-link" href="${esc(item.url)}" target="_blank" rel="noopener">Original source ↗</a>
+        <button class="btn btn-small btn-primary" data-pmid="${esc(item.pmid)}">${ICONS.doc}View summary</button>
+        <a class="btn btn-small btn-link" href="${esc(item.url)}" target="_blank" rel="noopener">Original source ${ICONS.ext}</a>
       </div>
     </div>
   </article>`;
