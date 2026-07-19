@@ -8,7 +8,7 @@ Hard rules under test:
 - The LLM never controls source identifiers (schema has no citation fields;
   extra keys are stripped).
 
-A fake Anthropic client is used because real calls require a paid API key —
+A fake Gemini client is used because real calls require a paid API key —
 the live path is exercised manually once a key is configured.
 """
 import json
@@ -20,35 +20,38 @@ from app.store import Store
 from app.summarizer import SUMMARY_FIELDS, Summarizer, summary_cache_key
 
 
-class _Block:
-    def __init__(self, text):
-        self.type = "text"
-        self.text = text
+class _Candidate:
+    def __init__(self, finish_reason):
+        self.finish_reason = finish_reason
 
 
 class _Response:
-    def __init__(self, payload, stop_reason="end_turn"):
-        self.content = [_Block(json.dumps(payload))]
-        self.stop_reason = stop_reason
+    def __init__(self, payload, finish_reason="STOP"):
+        self.text = json.dumps(payload)
+        self.candidates = [_Candidate(finish_reason)]
 
 
-class _Messages:
+class _Models:
     def __init__(self, outer):
         self.outer = outer
 
-    def create(self, **kwargs):
+    def generate_content(self, **kwargs):
         self.outer.calls.append(kwargs)
         if self.outer.exc is not None:
             raise self.outer.exc
         return self.outer.response
 
 
-class FakeAnthropic:
-    def __init__(self, payload=None, exc=None, stop_reason="end_turn"):
+class FakeGemini:
+    """Mimics the google.genai.Client surface the summarizer calls:
+    client.models.generate_content(...) -> response.text / response.candidates.
+    """
+
+    def __init__(self, payload=None, exc=None, finish_reason="STOP"):
         self.calls = []
         self.exc = exc
-        self.response = _Response(payload or {}, stop_reason=stop_reason)
-        self.messages = _Messages(self)
+        self.response = _Response(payload or {}, finish_reason=finish_reason)
+        self.models = _Models(self)
 
 
 def _payload(**overrides):
