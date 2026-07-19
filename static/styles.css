@@ -829,6 +829,7 @@ select:focus-visible, input:focus-visible, .detail-close:focus-visible,
   box-shadow: var(--shadow-lg);
   overflow-y: auto;
   overscroll-behavior: contain;
+  padding: 24px 38px 64px;
   animation: slide-in 0.32s var(--ease);
 }
 
@@ -844,26 +845,11 @@ select:focus-visible, input:focus-visible, .detail-close:focus-visible,
   to { transform: none; opacity: 1; }
 }
 
-.detail-head {
+.detail-close {
   position: sticky;
   top: 0;
-  z-index: 2;
-  padding: 22px 38px 16px;
-  background: color-mix(in srgb, var(--surface-2) 88%, transparent);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  border-bottom: 1px solid var(--line);
-}
-
-.detail-topbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 12px;
-}
-
-.detail-close {
+  float: right;
+  z-index: 3;
   border: 1px solid var(--line-strong);
   background: var(--surface);
   border-radius: var(--r-sm);
@@ -873,21 +859,27 @@ select:focus-visible, input:focus-visible, .detail-close:focus-visible,
   place-items: center;
   color: var(--muted);
   box-shadow: var(--shadow-sm);
-  transition: color 0.15s var(--ease), border-color 0.15s var(--ease), transform 0.15s var(--ease);
+  transition: color 0.15s var(--ease), border-color 0.15s var(--ease), transform 0.2s var(--ease);
 }
 .detail-close .icon { font-size: 17px; }
 .detail-close:hover { color: var(--ink); border-color: var(--muted); transform: rotate(90deg); }
 
+.detail-evidence {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 2px 0 12px;
+}
+
 .detail-title {
-  margin: 0;
+  margin: 0 0 6px;
+  padding-right: 44px;
   font-family: var(--serif);
   font-size: clamp(21px, 1.1rem + 1vw, 26px);
   font-weight: 640;
   line-height: 1.28;
   letter-spacing: -0.01em;
 }
-
-.detail-content { padding: 22px 38px 64px; }
 
 .provenance {
   background: var(--surface);
