@@ -3,21 +3,25 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#0f766b">
 <title>PT Evidence — Clinical Research Feed</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=Source+Serif+4:opsz,wght@8..60,400..700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/static/styles.css">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%231F6F5C'/><path d='M16 6 L26 24 H6 Z' fill='%23FAFBFC'/></svg>">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%230f766b'/><path d='M16 7 L25 24 H7 Z' fill='%23FAFBFC'/></svg>">
 </head>
 <body>
 
 <header class="masthead">
   <div class="masthead-inner">
-    <a class="brand" href="#" data-nav="feed">
-      <svg class="brand-mark" viewBox="0 0 20 20" aria-hidden="true">
-        <path d="M10 2 L19 18 H1 Z" fill="currentColor"/>
-      </svg>
+    <a class="brand" href="#" data-nav="feed" aria-label="PT Evidence — home">
+      <span class="brand-mark">
+        <svg class="brand-glyph" width="16" height="16" viewBox="0 0 20 20" aria-hidden="true">
+          <path d="M10 2 L19 18 H1 Z" fill="currentColor"/>
+        </svg>
+      </span>
       <span class="brand-name">PT&nbsp;Evidence</span>
     </a>
     <nav class="nav" aria-label="Primary">
@@ -43,7 +47,14 @@
       </div>
       <div class="view-head-side">
         <span class="updated" id="feed-updated"></span>
-        <button class="btn btn-primary" id="btn-refresh">Refresh feed</button>
+        <button class="btn btn-primary" id="btn-refresh">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <polyline points="23 4 23 10 17 10"/>
+            <polyline points="1 20 1 14 7 14"/>
+            <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
+          </svg>
+          Refresh feed
+        </button>
       </div>
     </div>
 
@@ -92,10 +103,22 @@
     </div>
 
     <form class="search-bar" id="search-form">
-      <input id="search-input" type="search" autocomplete="off" spellcheck="false"
-             placeholder="e.g. Achilles tendinopathy rehabilitation, postpartum urinary incontinence…"
-             aria-label="Search clinical evidence">
-      <button class="btn btn-primary" type="submit">Search</button>
+      <div class="search-field">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="11" cy="11" r="7"/>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+        </svg>
+        <input id="search-input" type="search" autocomplete="off" spellcheck="false"
+               placeholder="e.g. Achilles tendinopathy rehabilitation, postpartum urinary incontinence…"
+               aria-label="Search clinical evidence">
+      </div>
+      <button class="btn btn-primary" type="submit">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="11" cy="11" r="7"/>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+        </svg>
+        Search
+      </button>
     </form>
 
     <div class="toolbar toolbar-tight">
@@ -110,6 +133,12 @@
 
     <div id="search-notice">
       <div class="empty-state">
+        <div class="empty-icon">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="11" cy="11" r="7"/>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+          </svg>
+        </div>
         <p class="empty-title">Search a pathology, intervention, or clinical question.</p>
         <p>Results are retrieved live from PubMed, restricted to the last five years, and pass hard source-validation gates before they appear.</p>
       </div>
@@ -123,7 +152,12 @@
 <div id="detail-overlay" class="overlay" hidden>
   <div class="overlay-backdrop" data-close></div>
   <article class="detail-panel" role="dialog" aria-modal="true" aria-labelledby="detail-title">
-    <button class="detail-close" data-close aria-label="Close">✕</button>
+    <button class="detail-close" data-close aria-label="Close">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+        <line x1="18" y1="6" x2="6" y2="18"/>
+        <line x1="6" y1="6" x2="18" y2="18"/>
+      </svg>
+    </button>
     <div id="detail-body"><!-- filled by app.js --></div>
   </article>
 </div>
