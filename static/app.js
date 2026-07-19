@@ -27,6 +27,25 @@ const SUMMARY_SECTIONS = [
   ["limitations", "Limitations / cautions"],
 ];
 
+/* Inline icon set (presentation only). Stroked, currentColor, 24×24. */
+const svgIcon = (inner) =>
+  `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${inner}</svg>`;
+
+const ICONS = {
+  spark: svgIcon('<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/>'),
+  plus: svgIcon('<circle cx="12" cy="12" r="9"/><line x1="12" y1="8.5" x2="12" y2="15.5"/><line x1="8.5" y1="12" x2="15.5" y2="12"/>'),
+  doc: svgIcon('<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><polyline points="14 3 14 9 20 9"/><line x1="8.5" y1="13" x2="15.5" y2="13"/><line x1="8.5" y1="17" x2="13" y2="17"/>'),
+  ext: svgIcon('<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/>'),
+  shield: svgIcon('<path d="M12 3l7 3v5c0 4.5-3 7.6-7 9-4-1.4-7-4.5-7-9V6z"/><polyline points="9 12 11.4 14.4 15.5 10"/>'),
+  inbox: svgIcon('<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5.5 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.5A2 2 0 0 0 16.7 4H7.3a2 2 0 0 0-1.8 1.5z"/>'),
+  funnel: svgIcon('<polygon points="21 4 3 4 10 12.5 10 19 14 21 14 12.5 21 4"/>'),
+  notice: {
+    info: svgIcon('<circle cx="12" cy="12" r="9"/><line x1="12" y1="11.5" x2="12" y2="16"/><line x1="12" y1="8" x2="12.01" y2="8"/>'),
+    warn: svgIcon('<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><line x1="12" y1="9.5" x2="12" y2="13.5"/><line x1="12" y1="17" x2="12.01" y2="17"/>'),
+    error: svgIcon('<circle cx="12" cy="12" r="9"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/>'),
+  },
+};
+
 const state = {
   view: "feed",
   feed: { category: "", days: "", type: "", items: [], loaded: false },
