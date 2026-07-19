@@ -225,6 +225,7 @@ async function loadFeed({ autoRefresh = true } = {}) {
       list.innerHTML = "";
       noticeEl.innerHTML = `
         <div class="empty-state">
+          <div class="empty-icon">${ICONS.inbox}</div>
           <p class="empty-title">No studies in the feed yet.</p>
           <p>${data.stale
             ? 'Use <strong>Refresh feed</strong> to retrieve the latest validated research from PubMed.'
