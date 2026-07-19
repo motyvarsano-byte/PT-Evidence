@@ -54,14 +54,16 @@ _FIELD_GUIDANCE = {
     "limitations": "Reported limitations and meaningful constraints evident from the source material.",
 }
 
+# Gemini's structured-output schema is an OpenAPI-subset dict (uppercase
+# type names; no "additionalProperties" key — unknown model output is
+# stripped manually below instead).
 SUMMARY_SCHEMA = {
-    "type": "object",
+    "type": "OBJECT",
     "properties": {
-        field: {"type": "string", "description": _FIELD_GUIDANCE[field]}
+        field: {"type": "STRING", "description": _FIELD_GUIDANCE[field]}
         for field in SUMMARY_FIELDS
     },
     "required": SUMMARY_FIELDS,
-    "additionalProperties": False,
 }
 
 SYSTEM_PROMPT = """You are a clinical research summarizer for a physical therapist.
