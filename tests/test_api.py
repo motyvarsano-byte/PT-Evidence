@@ -76,7 +76,7 @@ def test_status_reports_ai_unavailable_without_key(store):
 
 
 def test_status_reports_ai_ready_with_client(store):
-    summarizer = Summarizer(store, client=FakeAnthropic(_payload()))
+    summarizer = Summarizer(store, client=FakeGemini(_payload()))
     resp = _client(store, summarizer=summarizer).get("/api/status")
     assert resp.json()["ai"] == "ready"
 
@@ -195,7 +195,7 @@ def test_summary_endpoint_no_key(store):
 
 def test_summary_endpoint_ok(store):
     store.upsert_articles([(_article("1"), "Randomized Controlled Trial")])
-    summarizer = Summarizer(store, client=FakeAnthropic(_payload()))
+    summarizer = Summarizer(store, client=FakeGemini(_payload()))
     body = _client(store, summarizer=summarizer).get("/api/article/1/summary").json()
     assert body["status"] == "ok"
     assert set(body["summary"]) == set(SUMMARY_FIELDS)
@@ -207,7 +207,7 @@ def test_summary_endpoint_404_for_unknown_article(store):
 
 def test_feed_item_carries_takeaway_once_summary_cached(store):
     pubmed = FakePubMed(pages=[["1"], []], articles=[_article("1")])
-    summarizer = Summarizer(store, client=FakeAnthropic(_payload(takeaway="Short AI takeaway.")))
+    summarizer = Summarizer(store, client=FakeGemini(_payload(takeaway="Short AI takeaway.")))
     client = _client(store, pubmed=pubmed, summarizer=summarizer)
     client.post("/api/refresh")
 
