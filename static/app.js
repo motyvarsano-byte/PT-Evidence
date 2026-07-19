@@ -145,7 +145,8 @@ function skeletons(n) {
 }
 
 function notice(kind, html, withSpinner = false) {
-  return `<div class="notice ${kind}">${withSpinner ? '<div class="spinner"></div>' : ""}<div>${html}</div></div>`;
+  const lead = withSpinner ? '<div class="spinner"></div>' : (ICONS.notice[kind] || "");
+  return `<div class="notice ${kind}">${lead}<div>${html}</div></div>`;
 }
 
 /* ------------------------------------------------------------ navigation */
