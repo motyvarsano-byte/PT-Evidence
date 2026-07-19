@@ -47,7 +47,7 @@ GEMINI_API_KEY=...your key...
 ```
 
 Get a key at https://aistudio.google.com/apikey (Google AI Studio → Get API key).
-Then restart `python run.py`. Summaries are generated with `gemini-2.5-pro`
+Then restart `python run.py`. Summaries are generated with `gemini-3.5-flash`
 (override via `PT_EVIDENCE_MODEL`), cached per article, and re-grounded only if
 the source abstract changes. The model is called with no tools attached, so it
 can only summarize the validated abstract text it's given — it cannot browse,
