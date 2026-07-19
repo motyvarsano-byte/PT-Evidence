@@ -381,8 +381,8 @@ function summaryHtml(summary) {
         <p>${esc(summary[key])}</p>
       </div>`).join("")}
   </div>
-  <p class="ai-disclaimer">AI-generated summary based on available source material.
-  Verify the original publication before clinical application.</p>`;
+  <div class="ai-disclaimer">${ICONS.shield}<span>AI-generated summary based on available source material.
+  Verify the original publication before clinical application.</span></div>`;
 }
 
 async function openDetail(pmid) {
