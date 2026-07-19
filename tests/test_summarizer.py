@@ -81,7 +81,7 @@ def store(tmp_path):
 
 
 def test_no_abstract_returns_no_abstract_status_without_calling_llm(store):
-    client = FakeAnthropic(_payload())
+    client = FakeGemini(_payload())
     s = Summarizer(store, client=client)
     result = s.summarize(_article(abstract=""), "Randomized Controlled Trial")
     assert result["status"] == "no_abstract"
@@ -95,7 +95,7 @@ def test_no_client_returns_no_api_key_status(store):
 
 
 def test_successful_summary_returns_all_fields(store):
-    client = FakeAnthropic(_payload())
+    client = FakeGemini(_payload())
     s = Summarizer(store, client=client)
     result = s.summarize(_article(), "Randomized Controlled Trial")
     assert result["status"] == "ok"
@@ -104,7 +104,7 @@ def test_successful_summary_returns_all_fields(store):
 
 
 def test_summary_is_cached_second_call_skips_llm(store):
-    client = FakeAnthropic(_payload())
+    client = FakeGemini(_payload())
     s = Summarizer(store, client=client)
     first = s.summarize(_article(), "Randomized Controlled Trial")
     second = s.summarize(_article(), "Randomized Controlled Trial")
@@ -114,7 +114,7 @@ def test_summary_is_cached_second_call_skips_llm(store):
 
 
 def test_changed_abstract_invalidates_cache(store):
-    client = FakeAnthropic(_payload())
+    client = FakeGemini(_payload())
     s = Summarizer(store, client=client)
     s.summarize(_article(abstract="Version one."), "Randomized Controlled Trial")
     s.summarize(_article(abstract="Version two, corrected."),
@@ -130,7 +130,7 @@ def test_cache_key_depends_on_abstract_model_and_prompt_version():
 
 
 def test_llm_exception_returns_error_status_not_a_summary(store):
-    client = FakeAnthropic(exc=RuntimeError("api down"))
+    client = FakeGemini(exc=RuntimeError("api down"))
     s = Summarizer(store, client=client)
     result = s.summarize(_article(), "Randomized Controlled Trial")
     assert result["status"] == "error"
@@ -138,7 +138,7 @@ def test_llm_exception_returns_error_status_not_a_summary(store):
 
 
 def test_refusal_stop_reason_returns_error_not_partial_content(store):
-    client = FakeAnthropic(_payload(), stop_reason="refusal")
+    client = FakeGemini(_payload(), stop_reason="refusal")
     s = Summarizer(store, client=client)
     result = s.summarize(_article(), "Randomized Controlled Trial")
     assert result["status"] == "error"
@@ -146,7 +146,7 @@ def test_refusal_stop_reason_returns_error_not_partial_content(store):
 
 def test_extra_llm_keys_are_stripped_llm_never_controls_source_fields(store):
     payload = _payload(pmid="99999", url="https://evil.example.com", doi="10.1/fake")
-    client = FakeAnthropic(payload)
+    client = FakeGemini(payload)
     s = Summarizer(store, client=client)
     result = s.summarize(_article(), "Randomized Controlled Trial")
     assert result["status"] == "ok"
@@ -156,7 +156,7 @@ def test_extra_llm_keys_are_stripped_llm_never_controls_source_fields(store):
 
 
 def test_malformed_llm_output_returns_error(store):
-    client = FakeAnthropic()
+    client = FakeGemini()
     client.response.content[0].text = "not json at all"
     s = Summarizer(store, client=client)
     result = s.summarize(_article(), "Randomized Controlled Trial")
@@ -164,7 +164,7 @@ def test_malformed_llm_output_returns_error(store):
 
 
 def test_grounding_prompt_contains_only_source_material(store):
-    client = FakeAnthropic(_payload())
+    client = FakeGemini(_payload())
     s = Summarizer(store, client=client)
     article = _article(abstract="UNIQUE-ABSTRACT-TOKEN")
     s.summarize(article, "Randomized Controlled Trial")
