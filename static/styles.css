@@ -1031,8 +1031,7 @@ select:focus-visible, input:focus-visible, .detail-close:focus-visible,
   .trust-line { margin-left: auto; }
   .page { padding: 26px 15px 72px; }
   .card-body { padding: 16px 17px 16px 19px; }
-  .detail-head { padding: 18px 20px 14px; }
-  .detail-content { padding: 18px 20px 52px; }
+  .detail-panel { padding: 20px 20px 52px; }
   .search-bar { flex-direction: column; }
   .search-bar .btn-primary { justify-content: center; }
   .provenance .row { grid-template-columns: 74px 1fr; }
