@@ -92,15 +92,15 @@ def summary_cache_key(article: Article, model: str = DEFAULT_MODEL) -> str:
 
 
 def _default_client():
+    # Require an explicit key source so "no key" is reported before any
+    # call, rather than deferring to whatever the SDK does at request time.
+    api_key = os.environ.get("GEMINI_API_KEY")
+    if not api_key:
+        return None
     try:
-        import anthropic
+        from google import genai
 
-        client = anthropic.Anthropic()
-        # The SDK only validates credentials at request time; require an
-        # explicit key source so "no key" is reported before any call.
-        if not (os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN")):
-            return None
-        return client
+        return genai.Client(api_key=api_key)
     except Exception:
         return None
 
