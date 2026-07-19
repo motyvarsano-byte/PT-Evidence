@@ -14,7 +14,7 @@ from app.main import create_app
 from app.store import Store
 from app.summarizer import SUMMARY_FIELDS, Summarizer
 
-from tests.test_summarizer import FakeAnthropic, _payload
+from tests.test_summarizer import FakeGemini, _payload
 
 
 class FakePubMed:
