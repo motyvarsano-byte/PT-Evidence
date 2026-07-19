@@ -6,7 +6,7 @@ Then open http://127.0.0.1:8017
 
 Optional environment (or a `.env` file next to this script):
     GEMINI_API_KEY=...             enables AI clinical summaries
-    PT_EVIDENCE_MODEL=...          override the summary model (default gemini-2.5-pro)
+    PT_EVIDENCE_MODEL=...          override the summary model (default gemini-3.5-flash)
     PT_EVIDENCE_EMAIL=...          contact email sent to NCBI (courtesy)
 """
 from __future__ import annotations
