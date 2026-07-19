@@ -138,27 +138,30 @@ class Summarizer:
             "evidence_classification": evidence_class,
         }
         try:
-            response = self.client.messages.create(
+            from google.genai import types
+
+            response = self.client.models.generate_content(
                 model=self.model,
-                max_tokens=4096,
-                system=SYSTEM_PROMPT,
-                output_config={
-                    "format": {"type": "json_schema", "schema": SUMMARY_SCHEMA}
-                },
-                messages=[
-                    {
-                        "role": "user",
-                        "content": (
-                            "Source material (the ONLY permitted grounding):\n\n"
-                            + json.dumps(source_material, ensure_ascii=False, indent=2)
-                        ),
-                    }
+                # No `tools` are configured — the model has no search,
+                # browsing, or function-calling capability whatsoever.
+                contents=[
+                    "Source material (the ONLY permitted grounding):\n\n"
+                    + json.dumps(source_material, ensure_ascii=False, indent=2)
                 ],
+                config=types.GenerateContentConfig(
+                    system_instruction=SYSTEM_PROMPT,
+                    response_mime_type="application/json",
+                    response_schema=SUMMARY_SCHEMA,
+                    temperature=0.0,
+                    max_output_tokens=4096,
+                ),
             )
-            if getattr(response, "stop_reason", None) != "end_turn":
+            candidates = response.candidates or []
+            finish_reason = candidates[0].finish_reason if candidates else None
+            reason_name = getattr(finish_reason, "name", finish_reason)
+            if finish_reason is not None and reason_name != "STOP":
                 return {"status": "error"}
-            text = next(b.text for b in response.content if b.type == "text")
-            raw = json.loads(text)
+            raw = json.loads(response.text)
             # Keep only schema fields — the LLM never contributes identifiers.
             summary = {f: str(raw[f]) for f in SUMMARY_FIELDS}
         except Exception:
