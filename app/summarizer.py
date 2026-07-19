@@ -3,13 +3,16 @@
 Hallucination controls, in order of enforcement strength:
 1. The model receives ONLY validated source material (title, abstract,
    structured metadata) — never search results or web content.
-2. Output is locked to a JSON schema via structured outputs, so the response
+2. No tools (search, code execution, function calling) are ever configured
+   on the model, so it has no mechanism to retrieve or invent anything
+   beyond the text placed in the prompt.
+3. Output is locked to a JSON schema via structured outputs, so the response
    always parses and contains exactly the clinical fields we render.
-3. Source identifiers (PMID/DOI/URL) are never part of the schema; citations
+4. Source identifiers (PMID/DOI/URL) are never part of the schema; citations
    are built programmatically from the validated Article record in the UI.
-4. Missing information must be reported as "Not reported in available source
+5. Missing information must be reported as "Not reported in available source
    information" rather than inferred.
-5. No abstract -> no summary. LLM failure -> the validated record is still
+6. No abstract -> no summary. LLM failure -> the validated record is still
    shown, with the summary marked unavailable.
 """
 from __future__ import annotations
@@ -21,7 +24,7 @@ import os
 from .evidence.models import Article
 from .store import Store
 
-DEFAULT_MODEL = os.environ.get("PT_EVIDENCE_MODEL", "claude-opus-4-8")
+DEFAULT_MODEL = os.environ.get("PT_EVIDENCE_MODEL", "gemini-2.5-pro")
 PROMPT_VERSION = "1"
 
 # The ten clinical sections required by the PRD, plus the short card takeaway.
