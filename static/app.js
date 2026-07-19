@@ -319,6 +319,7 @@ async function runSearch() {
       list.innerHTML = "";
       noticeEl.innerHTML = `
         <div class="empty-state">
+          <div class="empty-icon">${ICONS.funnel}</div>
           <p class="empty-title">No qualifying evidence meeting the current source, date, and quality criteria was found.</p>
           <p>Lower-quality web content is never substituted. Try broader clinical terminology or remove the study-type filter.</p>
         </div>`;
