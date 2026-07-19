@@ -149,7 +149,7 @@ async function loadStatus() {
     } else {
       el.textContent = "AI summaries: key missing";
       el.className = "trust-item off";
-      el.title = "Set ANTHROPIC_API_KEY (see README) to enable AI clinical summaries.";
+      el.title = "Set GEMINI_API_KEY (see README) to enable AI clinical summaries.";
     }
     const select = $("#feed-type");
     Object.keys(EVIDENCE_RANK).forEach((cls) => {
@@ -394,7 +394,7 @@ async function openDetail(pmid) {
         "This record has no abstract; review the original publication directly.");
     } else if (result.status === "no_api_key") {
       summaryEl.innerHTML = notice("warn",
-        "<strong>AI summaries are not configured.</strong> Set <code>ANTHROPIC_API_KEY</code> " +
+        "<strong>AI summaries are not configured.</strong> Set <code>GEMINI_API_KEY</code> " +
         "(see README) and restart the app to enable grounded clinical summaries. " +
         "The validated source record above is unaffected.");
     } else {

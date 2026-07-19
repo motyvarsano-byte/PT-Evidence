@@ -24,8 +24,8 @@ import os
 from .evidence.models import Article
 from .store import Store
 
-DEFAULT_MODEL = os.environ.get("PT_EVIDENCE_MODEL", "gemini-2.5-pro")
-PROMPT_VERSION = "1"
+DEFAULT_MODEL = os.environ.get("PT_EVIDENCE_MODEL", "gemini-3.5-flash")
+PROMPT_VERSION = "2"
 
 # The ten clinical sections required by the PRD, plus the short card takeaway.
 SUMMARY_FIELDS = [
