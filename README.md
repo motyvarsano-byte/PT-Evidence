@@ -43,12 +43,15 @@ To turn them on, create a file named **`.env`** in this folder
 (`Projects/pt-evidence/.env`) containing:
 
 ```
-ANTHROPIC_API_KEY=sk-ant-...your key...
+GEMINI_API_KEY=...your key...
 ```
 
-Get a key at https://console.anthropic.com → API Keys. Then restart `python run.py`.
-Summaries are generated with `claude-opus-4-8`, cached per article, and re-grounded
-only if the source abstract changes.
+Get a key at https://aistudio.google.com/apikey (Google AI Studio → Get API key).
+Then restart `python run.py`. Summaries are generated with `gemini-2.5-pro`
+(override via `PT_EVIDENCE_MODEL`), cached per article, and re-grounded only if
+the source abstract changes. The model is called with no tools attached, so it
+can only summarize the validated abstract text it's given — it cannot browse,
+search, or produce its own citations.
 
 ## Tests
 
