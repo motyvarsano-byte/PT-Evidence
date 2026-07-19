@@ -199,14 +199,18 @@ select:focus-visible, input:focus-visible, .detail-close:focus-visible,
 }
 
 .brand-mark {
-  width: 26px;
-  height: 26px;
-  padding: 5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 27px;
+  height: 27px;
   border-radius: 8px;
   color: var(--on-accent);
   background: linear-gradient(150deg, var(--accent-bright), var(--accent-strong));
   box-shadow: 0 2px 8px var(--accent-ring);
 }
+
+.brand-glyph { display: block; }
 
 .brand-name {
   font-family: var(--sans);
