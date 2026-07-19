@@ -157,7 +157,7 @@ def test_extra_llm_keys_are_stripped_llm_never_controls_source_fields(store):
 
 def test_malformed_llm_output_returns_error(store):
     client = FakeGemini()
-    client.response.content[0].text = "not json at all"
+    client.response.text = "not json at all"
     s = Summarizer(store, client=client)
     result = s.summarize(_article(), "Randomized Controlled Trial")
     assert result["status"] == "error"
@@ -169,7 +169,10 @@ def test_grounding_prompt_contains_only_source_material(store):
     article = _article(abstract="UNIQUE-ABSTRACT-TOKEN")
     s.summarize(article, "Randomized Controlled Trial")
     (call,) = client.calls
-    user_text = json.dumps(call["messages"])
+    user_text = json.dumps(call["contents"])
     assert "UNIQUE-ABSTRACT-TOKEN" in user_text
-    # Structured output is enforced via a JSON schema.
-    assert call["output_config"]["format"]["type"] == "json_schema"
+    # No tools (search/browsing/function-calling) are ever attached.
+    assert "tools" not in call
+    # Structured output is enforced via a JSON schema, not free text.
+    assert call["config"].response_mime_type == "application/json"
+    assert call["config"].response_schema["required"] == SUMMARY_FIELDS
