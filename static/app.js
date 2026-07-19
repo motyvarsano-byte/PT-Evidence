@@ -401,7 +401,11 @@ async function openDetail(pmid) {
   }
 
   body.innerHTML = `
-    <div class="detail-evidence evidence-label">${esc(article.evidence_class)}</div>
+    <div class="detail-evidence">
+      ${pyramidGlyph(article.evidence_class)}
+      <span class="evidence-label">${esc(article.evidence_class)}</span>
+      <span class="evidence-level">L${EVIDENCE_RANK[article.evidence_class] || 6}</span>
+    </div>
     <h2 class="detail-title" id="detail-title">${esc(article.title)}</h2>
     ${provenanceHtml(article)}
     <div class="section-label">AI clinical summary</div>
