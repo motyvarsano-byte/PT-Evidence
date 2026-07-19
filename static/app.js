@@ -367,7 +367,7 @@ function provenanceHtml(article) {
   <div class="provenance">
     ${rows.map(([k, v]) => `<div class="row"><span class="k">${k}</span><span class="v">${v}</span></div>`).join("")}
     <div class="row"><span class="k"></span>
-      <a class="source-link" href="${esc(article.url)}" target="_blank" rel="noopener">View original publication ↗</a>
+      <a class="source-link" href="${esc(article.url)}" target="_blank" rel="noopener">View original publication ${ICONS.ext}</a>
     </div>
   </div>`;
 }
