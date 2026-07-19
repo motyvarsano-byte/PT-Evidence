@@ -137,8 +137,8 @@ def test_llm_exception_returns_error_status_not_a_summary(store):
     assert "summary" not in result
 
 
-def test_refusal_stop_reason_returns_error_not_partial_content(store):
-    client = FakeGemini(_payload(), stop_reason="refusal")
+def test_non_stop_finish_reason_returns_error_not_partial_content(store):
+    client = FakeGemini(_payload(), finish_reason="SAFETY")
     s = Summarizer(store, client=client)
     result = s.summarize(_article(), "Randomized Controlled Trial")
     assert result["status"] == "error"
