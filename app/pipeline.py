@@ -58,10 +58,19 @@ def _query_key(query: str, now: date) -> str:
     return hashlib.sha256(f"{normalized}|{now.isoformat()}".encode()).hexdigest()
 
 
-def _rank(pairs: list[tuple[Article, str]]) -> list[tuple[Article, str]]:
-    """Evidence hierarchy first; within a class, keep the source relevance
-    order (stable sort)."""
-    return sorted(pairs, key=lambda t: EVIDENCE_RANK.get(t[1], 99))
+def _rank(
+    pairs: list[tuple[Article, str]], query: str | None = None
+) -> list[tuple[Article, str]]:
+    """PRD ranking order (§2.3 search / §3.1 feed): (query) clinical
+    relevance, evidence hierarchy, recency, rehab relevance. Four stable
+    sorts applied lowest-priority first so the last sort sets the primary
+    order (mirrors `Store.get_feed`, which ranks the same way for the feed
+    read path)."""
+    ranked = sorted(pairs, key=lambda t: -rehab_relevance_score(t[0]))
+    ranked.sort(key=lambda t: t[0].pub_date, reverse=True)
+    ranked.sort(key=lambda t: EVIDENCE_RANK.get(t[1], 99))
+    ranked.sort(key=lambda t: -clinical_relevance(t[0], query))
+    return ranked
 
 
 def run_search(
