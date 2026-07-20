@@ -144,6 +144,66 @@ def test_classifies_bare_journal_article_as_other_study_and_keeps_it():
     assert result.eligible is True
 
 
+def test_classifies_cohort_study_by_mesh_prospective_studies():
+    result = validate(
+        make_article(publication_types=["Journal Article"], mesh_terms=["Prospective Studies"]),
+        now=NOW,
+    )
+    assert result.evidence_class == "Cohort Study"
+    assert result.eligible is True
+
+
+def test_classifies_cohort_study_by_mesh_cohort_studies_term():
+    result = validate(
+        make_article(publication_types=["Journal Article"], mesh_terms=["Cohort Studies"]),
+        now=NOW,
+    )
+    assert result.evidence_class == "Cohort Study"
+
+
+def test_classifies_cohort_study_by_mesh_retrospective_studies():
+    result = validate(
+        make_article(publication_types=["Journal Article"], mesh_terms=["Retrospective Studies"]),
+        now=NOW,
+    )
+    assert result.evidence_class == "Cohort Study"
+
+
+def test_classifies_pragmatic_clinical_trial_as_rct():
+    result = validate(
+        make_article(publication_types=["Pragmatic Clinical Trial"]), now=NOW
+    )
+    assert result.evidence_class == "Randomized Controlled Trial"
+
+
+def test_classifies_phase_trial_as_controlled_clinical_trial():
+    result = validate(
+        make_article(publication_types=["Clinical Trial, Phase III"]), now=NOW
+    )
+    assert result.evidence_class == "Controlled Clinical Trial"
+
+
+def test_rct_publication_type_wins_over_cohort_mesh_when_both_present():
+    result = validate(
+        make_article(
+            publication_types=["Randomized Controlled Trial"],
+            mesh_terms=["Prospective Studies"],
+        ),
+        now=NOW,
+    )
+    assert result.evidence_class == "Randomized Controlled Trial"
+
+
+def test_case_control_mesh_is_not_mislabeled_as_cohort():
+    # Different design; must stay honestly "Other Study" rather than being
+    # folded into a label it doesn't support (PRD Rule G).
+    result = validate(
+        make_article(publication_types=["Journal Article"], mesh_terms=["Case-Control Studies"]),
+        now=NOW,
+    )
+    assert result.evidence_class == "Other Study"
+
+
 def test_all_violations_are_collected():
     result = validate(
         make_article(year=2010, publication_types=["Editorial"], source="Blog"),
