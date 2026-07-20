@@ -86,10 +86,13 @@ class ValidationResult:
         return EVIDENCE_RANK.get(self.evidence_class, 99)
 
 
-def classify_evidence(publication_types: list[str]) -> str:
+def classify_evidence(
+    publication_types: list[str], mesh_terms: list[str] | None = None
+) -> str:
     types = set(publication_types)
-    for label, triggers in _CLASS_RULES:
-        if types & triggers:
+    mesh = set(mesh_terms or [])
+    for label, pub_triggers, mesh_triggers in _CLASS_RULES:
+        if types & pub_triggers or mesh & mesh_triggers:
             return label
     if types:  # a real, non-excluded type we just don't rank higher
         return "Other Study"
