@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime
 
 from .evidence.models import Article
+from .evidence.relevance import clinical_relevance, rehab_relevance_score
 from .evidence.validator import EVIDENCE_RANK, validate_batch
 from .store import Store
 
