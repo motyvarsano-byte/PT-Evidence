@@ -35,13 +35,33 @@ EXCLUDED_PUBLICATION_TYPES = {
 RETRACTION_PUBLICATION_TYPES = {"Retracted Publication"}
 RETRACTION_REFTYPES = {"RetractionIn"}
 
-# Rule G — evidence classification, strongest first.
+# Rule G — evidence classification, strongest first. Each entry is
+# (label, publication-type triggers, MeSH triggers). Cohort/observational
+# designs are usually signalled via MeSH (e.g. "Prospective Studies"), not
+# Publication Type, so that tier checks both.
 _CLASS_RULES = [
-    ("Systematic Review / Meta-analysis", {"Systematic Review", "Meta-Analysis"}),
-    ("Clinical Practice Guideline", {"Practice Guideline", "Guideline"}),
-    ("Randomized Controlled Trial", {"Randomized Controlled Trial"}),
-    ("Controlled Clinical Trial", {"Controlled Clinical Trial", "Clinical Trial"}),
-    ("Cohort Study", {"Observational Study", "Comparative Study"}),
+    ("Systematic Review / Meta-analysis", {"Systematic Review", "Meta-Analysis"}, set()),
+    ("Clinical Practice Guideline", {"Practice Guideline", "Guideline"}, set()),
+    (
+        "Randomized Controlled Trial",
+        {"Randomized Controlled Trial", "Pragmatic Clinical Trial"},
+        set(),
+    ),
+    (
+        "Controlled Clinical Trial",
+        {
+            "Controlled Clinical Trial", "Clinical Trial",
+            "Clinical Trial, Phase I", "Clinical Trial, Phase II",
+            "Clinical Trial, Phase III", "Clinical Trial, Phase IV",
+            "Adaptive Clinical Trial", "Equivalence Trial",
+        },
+        set(),
+    ),
+    (
+        "Cohort Study",
+        {"Observational Study", "Comparative Study", "Multicenter Study"},
+        {"Cohort Studies", "Prospective Studies", "Retrospective Studies", "Longitudinal Studies"},
+    ),
 ]
 
 EVIDENCE_RANK = {
