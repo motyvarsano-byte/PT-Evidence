@@ -136,10 +136,12 @@ class Store:
         with self._lock:
             rows = self._conn.execute(sql, params).fetchall()
         items = [(Article(**json.loads(d)), ec, cat) for d, ec, cat in rows]
-        # Evidence hierarchy first; within the same class, newest first
-        # (two stable sorts: recency, then rank).
+        # PRD ranking order (§3.1): clinical relevance, evidence hierarchy,
+        # recency, rehab relevance. Stable sorts, lowest priority first.
+        items.sort(key=lambda t: -rehab_relevance_score(t[0]))
         items.sort(key=lambda t: t[0].pub_date, reverse=True)
         items.sort(key=lambda t: EVIDENCE_RANK.get(t[1], 99))
+        items.sort(key=lambda t: -clinical_relevance(t[0]))
         return items
 
     # ------------------------------------------------------------- summaries
