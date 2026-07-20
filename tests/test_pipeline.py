@@ -4,12 +4,12 @@ The pipeline wires client -> parser -> dedup -> validator -> store. It must
 never surface an ineligible record and never bypass the validator, even on
 the cached path (only already-validated articles are ever stored).
 """
-from datetime import date
+from datetime import date, datetime
 
 import pytest
 
 from app.evidence.models import Article
-from app.pipeline import CATEGORIES, refresh_feed, run_search
+from app.pipeline import CATEGORIES, refresh_feed, revalidate_cached_articles, run_search
 from app.store import Store
 
 NOW = date(2026, 7, 18)
