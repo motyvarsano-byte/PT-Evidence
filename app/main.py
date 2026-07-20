@@ -96,7 +96,12 @@ def create_app(store: Store, pubmed, summarizer: Summarizer) -> FastAPI:
                 status_code=502,
                 detail=f"PubMed retrieval failed — feed not updated. ({exc})",
             )
-        return {"new": counts, "last_refresh": store.get_meta("last_feed_refresh")}
+        revalidation = revalidate_cached_articles(pubmed, store)
+        return {
+            "new": counts,
+            "revalidation": revalidation,
+            "last_refresh": store.get_meta("last_feed_refresh"),
+        }
 
     @app.get("/api/search")
     def search(q: str, evidence_class: str | None = None):
