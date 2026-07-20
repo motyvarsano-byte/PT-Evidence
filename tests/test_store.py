@@ -150,6 +150,46 @@ def test_add_feed_items_returns_new_count_and_is_idempotent(store):
     assert len(store.get_feed()) == 2
 
 
+def test_upsert_articles_accepts_explicit_now_for_fetched_at(store):
+    store.upsert_articles([(_article("1"), "Other Study")], now=datetime(2026, 7, 1, 9, 0, 0))
+    stale = store.get_stale_article_pmids(older_than=datetime(2026, 7, 2), limit=10)
+    assert stale == ["1"]
+
+
+def test_get_stale_article_pmids_orders_oldest_first_and_respects_limit(store):
+    store.upsert_articles([(_article("1"), "Other Study")], now=datetime(2026, 7, 1))
+    store.upsert_articles([(_article("2"), "Other Study")], now=datetime(2026, 7, 5))
+    store.upsert_articles([(_article("3"), "Other Study")], now=datetime(2026, 7, 10))
+    stale = store.get_stale_article_pmids(older_than=datetime(2026, 7, 8), limit=10)
+    assert stale == ["1", "2"]
+    limited = store.get_stale_article_pmids(older_than=datetime(2026, 7, 8), limit=1)
+    assert limited == ["1"]
+
+
+def test_get_stale_article_pmids_excludes_recently_checked(store):
+    store.upsert_articles([(_article("1"), "Other Study")], now=datetime(2026, 7, 10))
+    stale = store.get_stale_article_pmids(older_than=datetime(2026, 7, 8), limit=10)
+    assert stale == []
+
+
+def test_remove_articles_purges_article_feed_and_summary_rows(store):
+    store.upsert_articles([(_article("1"), "Other Study")])
+    store.add_feed_items("orthopedics", ["1"])
+    store.save_summary("1", cache_key="k", model="m", data={"a": 1})
+
+    store.remove_articles(["1"])
+
+    assert store.get_article("1") is None
+    assert store.get_feed() == []
+    assert store.get_summary("1", cache_key="k") is None
+
+
+def test_remove_articles_empty_list_is_a_noop(store):
+    store.upsert_articles([(_article("1"), "Other Study")])
+    store.remove_articles([])
+    assert store.get_article("1") is not None
+
+
 # ---------------------------------------------------------------- summaries
 
 def test_summary_roundtrip(store):
