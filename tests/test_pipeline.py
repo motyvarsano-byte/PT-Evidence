@@ -165,3 +165,73 @@ def test_refresh_feed_queries_by_date_with_days_window(store):
     for kwargs in client.esearch_kwargs:
         assert kwargs.get("sort") == "date"
         assert kwargs.get("window_days") is not None
+
+
+# ---------------------------------------------------------- revalidation
+
+def test_revalidate_removes_newly_retracted_article(store):
+    old = datetime(2026, 7, 1)
+    article = _article("1", ["Randomized Controlled Trial"])
+    store.upsert_articles([(article, "Randomized Controlled Trial")], now=old)
+    store.add_feed_items("orthopedics", ["1"])
+
+    retracted = _article("1", ["Randomized Controlled Trial", "Retracted Publication"])
+    client = FakeClient(pages=[], articles=[retracted])
+
+    stats = revalidate_cached_articles(client, store, now=NOW, stale_after_days=7)
+
+    assert stats == {"checked": 1, "removed": 1}
+    assert store.get_article("1") is None
+    assert store.get_feed() == []
+
+
+def test_revalidate_keeps_still_eligible_article_and_refreshes_checked_time(store):
+    old = datetime(2026, 7, 1)
+    article = _article("1", ["Randomized Controlled Trial"])
+    store.upsert_articles([(article, "Randomized Controlled Trial")], now=old)
+    client = FakeClient(pages=[], articles=[article])
+
+    stats = revalidate_cached_articles(client, store, now=NOW, stale_after_days=7)
+
+    assert stats == {"checked": 1, "removed": 0}
+    assert store.get_article("1") is not None
+    assert store.get_stale_article_pmids(older_than=datetime(2026, 7, 17), limit=10) == []
+
+
+def test_revalidate_skips_articles_checked_recently(store):
+    recent = datetime(2026, 7, 15)
+    article = _article("1", ["Randomized Controlled Trial"])
+    store.upsert_articles([(article, "Randomized Controlled Trial")], now=recent)
+    client = FakeClient(pages=[], articles=[article])
+
+    stats = revalidate_cached_articles(client, store, now=NOW, stale_after_days=7)
+
+    assert stats == {"checked": 0, "removed": 0}
+    assert client.efetch_calls == 0
+
+
+def test_revalidate_pubmed_failure_leaves_cache_untouched(store):
+    old = datetime(2026, 7, 1)
+    article = _article("1", ["Randomized Controlled Trial"])
+    store.upsert_articles([(article, "Randomized Controlled Trial")], now=old)
+
+    class FailingClient:
+        def efetch(self, pmids):
+            raise RuntimeError("NCBI efetch failed")
+
+    stats = revalidate_cached_articles(FailingClient(), store, now=NOW, stale_after_days=7)
+
+    assert stats == {"checked": 0, "removed": 0}
+    assert store.get_article("1") is not None
+
+
+def test_revalidate_respects_batch_size(store):
+    old = datetime(2026, 7, 1)
+    articles = [_article(str(i), ["Randomized Controlled Trial"]) for i in range(1, 4)]
+    for a in articles:
+        store.upsert_articles([(a, "Randomized Controlled Trial")], now=old)
+    client = FakeClient(pages=[], articles=articles)
+
+    stats = revalidate_cached_articles(client, store, now=NOW, stale_after_days=7, batch_size=2)
+
+    assert stats == {"checked": 2, "removed": 0}
