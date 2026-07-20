@@ -130,3 +130,40 @@ def refresh_feed(
         counts[slug] = store.add_feed_items(slug, [a.pmid for a, _ in eligible])
     store.set_meta("last_feed_refresh", datetime.now().isoformat(timespec="seconds"))
     return counts
+
+
+def revalidate_cached_articles(
+    client,
+    store: Store,
+    now: date | None = None,
+    stale_after_days: int = REVALIDATION_INTERVAL_DAYS,
+    batch_size: int = REVALIDATION_BATCH_SIZE,
+) -> dict[str, int]:
+    """Rule F periodic re-check: re-fetch a bounded batch of the
+    longest-unchecked cached articles and re-run them through the same
+    validator used at ingestion. Records that are no longer eligible (e.g.
+    now retracted) are purged from the cache/feed; a PubMed retrieval
+    failure leaves the cache untouched so a transient outage never drops
+    valid records (PRD §4.4)."""
+    now = now or date.today()
+    checked_at = datetime.combine(now, datetime.min.time())
+    cutoff = checked_at - timedelta(days=stale_after_days)
+    pmids = store.get_stale_article_pmids(older_than=cutoff, limit=batch_size)
+    if not pmids:
+        return {"checked": 0, "removed": 0}
+
+    try:
+        fresh = client.efetch(pmids)
+    except Exception:
+        return {"checked": 0, "removed": 0}
+
+    results = validate_batch(fresh, now=now)
+    still_eligible = [(a, r.evidence_class) for a, r in results if r.eligible]
+    now_ineligible = [a.pmid for a, r in results if not r.eligible]
+
+    if still_eligible:
+        store.upsert_articles(still_eligible, now=checked_at)
+    if now_ineligible:
+        store.remove_articles(now_ineligible)
+
+    return {"checked": len(pmids), "removed": len(now_ineligible)}
