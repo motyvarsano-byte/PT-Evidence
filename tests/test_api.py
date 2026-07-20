@@ -122,6 +122,15 @@ def test_feed_category_filter(store):
     assert [i["pmid"] for i in body["items"]] == ["2"]
 
 
+def test_refresh_response_includes_revalidation_stats(store):
+    pubmed = FakePubMed(pages=[["1"], ["2"]], articles=[_article("1"), _article("2")])
+    resp = _client(store, pubmed=pubmed).post("/api/refresh")
+    body = resp.json()
+    assert body["revalidation"] == {"checked": 0, "removed": 0}
+    # "new" must stay category-slug -> int only (frontend sums these).
+    assert body["new"] == {"orthopedics": 1, "pelvic_floor": 1}
+
+
 def test_refresh_pubmed_failure_returns_502_not_fake_data(store):
     client = _client(store, pubmed=FakePubMed(fail=True))
     resp = client.post("/api/refresh")
