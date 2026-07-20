@@ -82,6 +82,22 @@ def test_feed_items_sorted_by_evidence_rank_then_recency(store):
     assert [a.pmid for a, _, _ in feed] == ["1", "2", "3"]
 
 
+def test_feed_ranks_higher_clinical_relevance_first_within_same_evidence_class(store):
+    low = _article("1", pub_date="2026-07-10", title="Study 1")
+    high = _article(
+        "2", pub_date="2026-07-01",
+        title="Physical therapy exercise for pelvic floor rehabilitation",
+    )
+    store.upsert_articles([
+        (low, "Randomized Controlled Trial"),
+        (high, "Randomized Controlled Trial"),
+    ])
+    store.add_feed_items("orthopedics", ["1", "2"])
+    feed = store.get_feed()
+    # "2" is more clinically relevant and wins despite being older.
+    assert [a.pmid for a, _, _ in feed] == ["2", "1"]
+
+
 def test_feed_filters_by_category(store):
     store.upsert_articles([
         (_article("1"), "Other Study"),
