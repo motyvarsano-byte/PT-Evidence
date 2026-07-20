@@ -63,10 +63,12 @@ class Store:
 
     # ------------------------------------------------------------- articles
 
-    def upsert_articles(self, records: list[tuple[Article, str]]) -> None:
-        now = datetime.now().isoformat(timespec="seconds")
+    def upsert_articles(
+        self, records: list[tuple[Article, str]], now: datetime | None = None
+    ) -> None:
+        ts = (now or datetime.now()).isoformat(timespec="seconds")
         rows = [
-            (a.pmid, json.dumps(asdict(a)), evidence_class, a.pub_date, now)
+            (a.pmid, json.dumps(asdict(a)), evidence_class, a.pub_date, ts)
             for a, evidence_class in records
         ]
         with self._lock:
