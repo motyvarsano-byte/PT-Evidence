@@ -121,7 +121,7 @@ def validate(article: Article, now: date, window_years: int = 5) -> ValidationRe
         reasons.append("REJECT_EXCLUDED_TYPE")
 
     # Rule C/D — fail conservatively when the type is unknown
-    evidence_class = classify_evidence(article.publication_types)
+    evidence_class = classify_evidence(article.publication_types, article.mesh_terms)
     if evidence_class == "Unknown":
         reasons.append("REJECT_UNKNOWN_TYPE")
 
