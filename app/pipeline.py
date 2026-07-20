@@ -93,7 +93,7 @@ def run_search(
     eligible = [
         (a, r.evidence_class) for a, r in validate_batch(raw, now=now) if r.eligible
     ]
-    ranked = _rank(eligible)
+    ranked = _rank(eligible, query=query)
 
     store.upsert_articles(ranked)
     store.save_search(key, [a.pmid for a, _ in ranked])
