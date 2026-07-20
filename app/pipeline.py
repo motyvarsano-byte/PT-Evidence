@@ -10,7 +10,7 @@ from __future__ import annotations
 import hashlib
 import re
 from dataclasses import dataclass, field
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 from .evidence.models import Article
 from .evidence.relevance import clinical_relevance, rehab_relevance_score
@@ -21,6 +21,13 @@ SEARCH_CACHE_TTL_HOURS = 12
 SEARCH_RETMAX = 30
 FEED_WINDOW_DAYS = 180
 FEED_RETMAX = 40
+
+# Rule F (PRD §3.3): re-check cached articles for retraction/correction
+# status periodically rather than only at first ingestion. The PRD does not
+# mandate an exact cadence; 7 days balances staleness risk against NCBI load
+# for a single-user app whose feed already auto-refreshes roughly daily.
+REVALIDATION_INTERVAL_DAYS = 7
+REVALIDATION_BATCH_SIZE = 25
 
 # Feed categories (PRD §3.1): curated concept vocabularies, AND-ed with the
 # PT/rehabilitation relevance clause by build_search_term inside the client.
