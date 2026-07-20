@@ -76,6 +76,17 @@ def test_search_returns_only_eligible_ranked_by_evidence_class(store):
     assert result.from_cache is False
 
 
+def test_search_ranks_higher_clinical_relevance_first_within_same_evidence_class(store):
+    low = _article("1", ["Randomized Controlled Trial"], title="Cardiac stent outcomes")
+    high = _article(
+        "2", ["Randomized Controlled Trial"],
+        title="Physical therapy exercise for knee osteoarthritis rehabilitation",
+    )
+    client = FakeClient(pages=[["1", "2"]], articles=[low, high])
+    result = run_search(client, store, "knee osteoarthritis exercise", now=NOW)
+    assert [a.pmid for a, _ in result.articles] == ["2", "1"]
+
+
 def test_search_second_call_serves_from_cache(store):
     client = FakeClient(pages=[["1", "2", "3", "4", "5"]], articles=ARTICLES)
     first = run_search(client, store, "knee pain", now=NOW)
