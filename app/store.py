@@ -14,6 +14,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from .evidence.models import Article
+from .evidence.relevance import clinical_relevance, rehab_relevance_score
 from .evidence.validator import EVIDENCE_RANK
 
 _SCHEMA = """
