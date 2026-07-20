@@ -97,6 +97,37 @@ class Store:
                 results.append(record)
         return results
 
+    def get_stale_article_pmids(self, older_than: datetime, limit: int) -> list[str]:
+        """PMIDs whose cached data was last written before `older_than`,
+        oldest first (Rule F periodic re-validation candidates)."""
+        cutoff = older_than.isoformat(timespec="seconds")
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT pmid FROM articles WHERE fetched_at < ?"
+                " ORDER BY fetched_at ASC LIMIT ?",
+                (cutoff, limit),
+            ).fetchall()
+        return [r[0] for r in rows]
+
+    def remove_articles(self, pmids: list[str]) -> None:
+        """Purge a record and everything keyed on it (Rule F: a record that
+        re-validation finds ineligible, e.g. now-retracted, must not be
+        displayed)."""
+        if not pmids:
+            return
+        placeholders = ",".join("?" * len(pmids))
+        with self._lock:
+            self._conn.execute(
+                f"DELETE FROM articles WHERE pmid IN ({placeholders})", pmids
+            )
+            self._conn.execute(
+                f"DELETE FROM feed_items WHERE pmid IN ({placeholders})", pmids
+            )
+            self._conn.execute(
+                f"DELETE FROM summaries WHERE pmid IN ({placeholders})", pmids
+            )
+            self._conn.commit()
+
     # ------------------------------------------------------------- feed
 
     def add_feed_items(self, category: str, pmids: list[str]) -> int:
