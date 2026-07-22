@@ -1,0 +1,33 @@
+# Render Blueprint for PT Evidence
+# Docs: https://render.com/docs/blueprint-spec
+#
+# With this file in the repo you can deploy by choosing
+# "New +" -> "Blueprint" in Render and pointing it at this repository.
+# Render reads every setting below automatically; the only thing it will
+# ask you for is the secret value of GEMINI_API_KEY (marked sync: false).
+
+services:
+  - type: web
+    name: pt-evidence
+    runtime: python
+    plan: free
+    branch: main
+    # Install dependencies:
+    buildCommand: "pip install -r requirements.txt"
+    # Start the server. `run:app` = the `app` object created in run.py.
+    # Render provides the port to bind on via the $PORT variable.
+    startCommand: "uvicorn run:app --host 0.0.0.0 --port $PORT"
+    # Render pings this path to confirm the service is healthy.
+    healthCheckPath: /api/status
+    autoDeploy: true
+    envVars:
+      # Pin the Python version (matches local development).
+      - key: PYTHON_VERSION
+        value: "3.12.10"
+      # SECRET — enter the real value in the Render dashboard, not here.
+      # Get a free key at https://aistudio.google.com/apikey
+      - key: GEMINI_API_KEY
+        sync: false
+      # Optional: override the summarization model (default in code is the same).
+      - key: PT_EVIDENCE_MODEL
+        value: "gemini-3.5-flash"

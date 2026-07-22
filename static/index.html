@@ -25,8 +25,8 @@
       <span class="brand-name">PT&nbsp;Evidence</span>
     </a>
     <nav class="nav" aria-label="Primary">
-      <button class="nav-tab is-active" data-nav="feed">Research Feed</button>
-      <button class="nav-tab" data-nav="search">Clinical Search</button>
+      <button class="nav-tab is-active" data-nav="feed" aria-pressed="true">Research Feed</button>
+      <button class="nav-tab" data-nav="search" aria-pressed="false">Clinical Search</button>
     </nav>
     <div class="trust-line">
       <span class="trust-item">Sources: <strong>PubMed / MEDLINE only</strong></span>
@@ -59,10 +59,10 @@
     </div>
 
     <div class="toolbar" role="group" aria-label="Feed filters">
-      <div class="chip-row" id="category-chips">
-        <button class="chip is-active" data-category="">All</button>
-        <button class="chip chip-ortho" data-category="orthopedics">Orthopedics</button>
-        <button class="chip chip-pelvic" data-category="pelvic_floor">Pelvic floor</button>
+      <div class="chip-row" id="category-chips" role="group" aria-label="Filter by clinical category">
+        <button class="chip is-active" data-category="" aria-pressed="true">All</button>
+        <button class="chip chip-ortho" data-category="orthopedics" aria-pressed="false">Orthopedics</button>
+        <button class="chip chip-pelvic" data-category="pelvic_floor" aria-pressed="false">Pelvic floor</button>
       </div>
       <div class="toolbar-selects">
         <label class="select-wrap">
@@ -111,6 +111,12 @@
         <input id="search-input" type="search" autocomplete="off" spellcheck="false"
                placeholder="e.g. Achilles tendinopathy rehabilitation, postpartum urinary incontinence…"
                aria-label="Search clinical evidence">
+        <button type="button" class="search-clear" id="search-clear" aria-label="Clear search" tabindex="-1">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"/>
+            <line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+        </button>
       </div>
       <button class="btn btn-primary" type="submit">
         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -122,11 +128,11 @@
     </form>
 
     <div class="toolbar toolbar-tight">
-      <div class="chip-row" id="search-type-chips">
-        <button class="chip is-active" data-type="">All studies</button>
-        <button class="chip" data-type="Systematic Review / Meta-analysis">Systematic reviews</button>
-        <button class="chip" data-type="Randomized Controlled Trial">RCTs</button>
-        <button class="chip" data-type="Clinical Practice Guideline">Guidelines</button>
+      <div class="chip-row" id="search-type-chips" role="group" aria-label="Filter by study type">
+        <button class="chip is-active" data-type="" aria-pressed="true">All studies</button>
+        <button class="chip" data-type="Systematic Review / Meta-analysis" aria-pressed="false">Systematic reviews</button>
+        <button class="chip" data-type="Randomized Controlled Trial" aria-pressed="false">RCTs</button>
+        <button class="chip" data-type="Clinical Practice Guideline" aria-pressed="false">Guidelines</button>
       </div>
       <span class="result-count" id="search-count"></span>
     </div>

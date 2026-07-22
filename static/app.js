@@ -82,6 +82,12 @@ function pyramidGlyph(evidenceClass) {
   return `<span class="pyramid" style="--rail: var(--ev-${rank})" title="Evidence hierarchy — level ${rank} of 6" aria-hidden="true">${bars}</span>`;
 }
 
+function takeawayHtml(text) {
+  return text
+    ? `<div class="takeaway"><span class="label">${ICONS.spark}AI clinical takeaway</span>${esc(text)}</div>`
+    : `<p class="takeaway-none">${ICONS.plus}Summary not generated yet</p>`;
+}
+
 function cardHtml(item, { showCategory }) {
   const rank = EVIDENCE_RANK[item.evidence_class] || 6;
 
@@ -100,9 +106,7 @@ function cardHtml(item, { showCategory }) {
 
   const meta = metaText + (ids ? `${metaText ? '<span class="sep">·</span>' : ""}${ids}` : "");
 
-  const takeaway = item.ai_takeaway
-    ? `<div class="takeaway"><span class="label">${ICONS.spark}AI clinical takeaway</span>${esc(item.ai_takeaway)}</div>`
-    : `<p class="takeaway-none">${ICONS.plus}AI takeaway not yet generated — open the summary to create one.</p>`;
+  const takeaway = takeawayHtml(item.ai_takeaway);
 
   const catTag = showCategory && item.category
     ? `<span class="cat-tag cat-${esc(item.category)}">${esc(CATEGORY_LABELS[item.category] || item.category)}</span>`
@@ -136,7 +140,7 @@ function renderList(container, items, { showCategory }) {
   items.forEach((item, i) => (item._i = i));
   container.innerHTML = items.map((item) => cardHtml(item, { showCategory })).join("");
   container.querySelectorAll("button[data-pmid]").forEach((btn) =>
-    btn.addEventListener("click", () => openDetail(btn.dataset.pmid))
+    btn.addEventListener("click", () => openDetail(btn.dataset.pmid, btn))
   );
 }
 
@@ -155,9 +159,11 @@ function setView(view) {
   state.view = view;
   $("#view-feed").hidden = view !== "feed";
   $("#view-search").hidden = view !== "search";
-  document.querySelectorAll(".nav-tab").forEach((tab) =>
-    tab.classList.toggle("is-active", tab.dataset.nav === view)
-  );
+  document.querySelectorAll(".nav-tab").forEach((tab) => {
+    const on = tab.dataset.nav === view;
+    tab.classList.toggle("is-active", on);
+    tab.setAttribute("aria-pressed", on ? "true" : "false");
+  });
   if (view === "search") $("#search-input").focus();
 }
 
@@ -247,7 +253,10 @@ async function refreshFeed({ auto = false } = {}) {
   if (state.refreshing) return;
   state.refreshing = true;
   const btn = $("#btn-refresh");
+  const btnDefault = btn.innerHTML;
   btn.disabled = true;
+  btn.setAttribute("aria-busy", "true");
+  btn.innerHTML = `<span class="spinner"></span>${auto ? "Retrieving…" : "Refreshing…"}`;
   $("#feed-notice").innerHTML = notice(
     "info",
     auto
@@ -270,6 +279,8 @@ async function refreshFeed({ auto = false } = {}) {
   } finally {
     state.refreshing = false;
     btn.disabled = false;
+    btn.removeAttribute("aria-busy");
+    btn.innerHTML = btnDefault;
     await loadFeed({ autoRefresh: false });
   }
 }
@@ -280,9 +291,11 @@ $("#category-chips").addEventListener("click", (event) => {
   const chip = event.target.closest(".chip");
   if (!chip) return;
   state.feed.category = chip.dataset.category;
-  $("#category-chips").querySelectorAll(".chip").forEach((c) =>
-    c.classList.toggle("is-active", c === chip)
-  );
+  $("#category-chips").querySelectorAll(".chip").forEach((c) => {
+    const on = c === chip;
+    c.classList.toggle("is-active", on);
+    c.setAttribute("aria-pressed", on ? "true" : "false");
+  });
   loadFeed({ autoRefresh: false });
 });
 
@@ -340,13 +353,44 @@ $("#search-form").addEventListener("submit", (event) => {
   runSearch();
 });
 
+/* Search field clear affordance — appears only when there is text, and
+   returns the view to its initial invitation rather than blank space. */
+const INITIAL_SEARCH_NOTICE = $("#search-notice").innerHTML;
+
+function syncSearchClear() {
+  $("#search-clear").classList.toggle("is-visible", $("#search-input").value.length > 0);
+}
+
+function clearSearch() {
+  const input = $("#search-input");
+  input.value = "";
+  syncSearchClear();
+  input.focus();
+  state.search.q = "";
+  state.search.searched = false;
+  $("#search-count").textContent = "";
+  $("#search-list").innerHTML = "";
+  $("#search-notice").innerHTML = INITIAL_SEARCH_NOTICE;
+}
+
+$("#search-input").addEventListener("input", syncSearchClear);
+$("#search-clear").addEventListener("click", clearSearch);
+$("#search-input").addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && $("#search-input").value) {
+    event.preventDefault();
+    clearSearch();
+  }
+});
+
 $("#search-type-chips").addEventListener("click", (event) => {
   const chip = event.target.closest(".chip");
   if (!chip) return;
   state.search.type = chip.dataset.type;
-  $("#search-type-chips").querySelectorAll(".chip").forEach((c) =>
-    c.classList.toggle("is-active", c === chip)
-  );
+  $("#search-type-chips").querySelectorAll(".chip").forEach((c) => {
+    const on = c === chip;
+    c.classList.toggle("is-active", on);
+    c.setAttribute("aria-pressed", on ? "true" : "false");
+  });
   if (state.search.searched) runSearch();
 });
 
@@ -385,11 +429,15 @@ function summaryHtml(summary) {
   Verify the original publication before clinical application.</span></div>`;
 }
 
-async function openDetail(pmid) {
+let lastFocused = null;
+
+async function openDetail(pmid, trigger) {
   const overlay = $("#detail-overlay");
   const body = $("#detail-body");
+  lastFocused = trigger || document.activeElement;
   overlay.hidden = false;
   document.body.style.overflow = "hidden";
+  $(".detail-close").focus();
   body.innerHTML = '<div class="gen-state"><div class="spinner"></div>Loading validated source record…</div>';
 
   let article;
@@ -424,7 +472,7 @@ async function openDetail(pmid) {
     const result = await api(`/api/article/${encodeURIComponent(pmid)}/summary`);
     if (result.status === "ok") {
       summaryEl.innerHTML = summaryHtml(result.summary);
-      refreshOpenListsTakeaway();
+      updateCardTakeaway(pmid, result.summary.takeaway);
     } else if (result.status === "no_abstract") {
       summaryEl.innerHTML = notice("warn",
         "<strong>Insufficient source text available for reliable AI summarization.</strong> " +
@@ -445,24 +493,71 @@ async function openDetail(pmid) {
   }
 }
 
-function refreshOpenListsTakeaway() {
-  // A summary was just generated: refresh the visible list so the card
-  // picks up its new AI takeaway.
-  if (state.view === "feed") loadFeed({ autoRefresh: false });
-  else if (state.search.searched) runSearch();
+function updateCardTakeaway(pmid, takeaway) {
+  // A summary was just generated: patch the matching card's takeaway in
+  // place, so the list behind the panel updates without a jarring reload.
+  const cards = new Set();
+  document.querySelectorAll(`[data-pmid="${CSS.escape(pmid)}"]`).forEach((el) => {
+    const card = el.closest(".card");
+    if (card) cards.add(card);
+  });
+  cards.forEach((card) => {
+    const slot = card.querySelector(".takeaway, .takeaway-none");
+    if (slot) slot.outerHTML = takeawayHtml(takeaway);
+  });
 }
 
 function closeDetail() {
   $("#detail-overlay").hidden = true;
   document.body.style.overflow = "";
+  if (lastFocused && typeof lastFocused.focus === "function") lastFocused.focus();
+  lastFocused = null;
 }
 
 document.querySelectorAll("[data-close]").forEach((el) =>
   el.addEventListener("click", closeDetail)
 );
 
+/* Focusable elements inside a container, in DOM order, visible only. */
+function focusablesIn(container) {
+  return Array.from(container.querySelectorAll(
+    'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+  )).filter((el) => el.offsetWidth > 0 || el.offsetHeight > 0 || el === document.activeElement);
+}
+
 document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape" && !$("#detail-overlay").hidden) closeDetail();
+  const overlayOpen = !$("#detail-overlay").hidden;
+
+  // While the article panel is open it is a true modal: Escape closes it,
+  // and Tab is trapped inside so keyboard focus never drifts to the page.
+  if (overlayOpen) {
+    if (event.key === "Escape") {
+      closeDetail();
+    } else if (event.key === "Tab") {
+      const list = focusablesIn($(".detail-panel"));
+      if (list.length === 0) return;
+      const first = list[0];
+      const last = list[list.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+    return;
+  }
+
+  // Not in the modal: "/" jumps to Clinical Search, unless already typing.
+  if (event.key === "/" && !event.metaKey && !event.ctrlKey && !event.altKey) {
+    const t = event.target;
+    const typing = t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" ||
+      t.tagName === "SELECT" || t.isContentEditable);
+    if (typing) return;
+    event.preventDefault();
+    setView("search");
+  }
 });
 
 /* ------------------------------------------------------------ boot */

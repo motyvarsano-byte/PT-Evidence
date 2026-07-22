@@ -305,6 +305,7 @@ select:focus-visible, input:focus-visible, .detail-close:focus-visible,
   font-size: clamp(26px, 1.4rem + 1.5vw, 33px);
   line-height: 1.1;
   letter-spacing: -0.02em;
+  text-wrap: balance;
 }
 
 .view-sub {
@@ -312,6 +313,7 @@ select:focus-visible, input:focus-visible, .detail-close:focus-visible,
   color: var(--muted);
   font-size: 14px;
   max-width: 60ch;
+  text-wrap: pretty;
 }
 
 .view-sub strong { color: var(--ink-2); font-weight: 600; }
@@ -491,7 +493,7 @@ select:focus-visible, input:focus-visible, .detail-close:focus-visible,
   width: 100%;
   font: inherit;
   font-size: 16px;
-  padding: 14px 18px 14px 46px;
+  padding: 14px 44px 14px 46px;
   border: 1px solid var(--line-strong);
   border-radius: var(--r);
   background: var(--surface);
@@ -502,13 +504,39 @@ select:focus-visible, input:focus-visible, .detail-close:focus-visible,
 
 .search-bar input::placeholder { color: var(--faint); }
 
+/* Hide the browser-native clear affordance — we render our own, consistently. */
+.search-bar input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
+
 .search-bar input:focus {
   outline: none;
   border-color: var(--accent);
   box-shadow: 0 0 0 4px var(--accent-ring), var(--shadow-sm);
 }
 
+/* Clear button — only shown when the field has text (toggled from JS). */
+.search-clear {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 28px;
+  height: 28px;
+  display: none;
+  place-items: center;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--surface-sunken);
+  color: var(--muted);
+  transition: color 0.15s var(--ease), background 0.15s var(--ease);
+}
+.search-clear.is-visible { display: grid; }
+.search-clear:hover { color: var(--ink); background: var(--line); }
+.search-clear .icon { font-size: 15px; }
+
 .search-bar .btn-primary { padding-inline: 22px; }
+
+/* Inline busy state for a button doing work (reuses the shared .spinner). */
+.btn .spinner { margin-right: -1px; }
 
 /* ============================================================ cards */
 
@@ -628,6 +656,7 @@ select:focus-visible, input:focus-visible, .detail-close:focus-visible,
   font-weight: 600;
   line-height: 1.34;
   letter-spacing: -0.005em;
+  text-wrap: balance;
 }
 
 .card-title button {
@@ -657,6 +686,7 @@ select:focus-visible, input:focus-visible, .detail-close:focus-visible,
   border-radius: var(--r-xs);
   background: var(--surface-sunken);
   border: 1px solid var(--line);
+  overflow-wrap: anywhere;
 }
 
 .takeaway {
@@ -669,6 +699,7 @@ select:focus-visible, input:focus-visible, .detail-close:focus-visible,
   font-size: 13.5px;
   line-height: 1.5;
   color: var(--ink);
+  text-wrap: pretty;
 }
 
 .takeaway .label {
@@ -686,15 +717,15 @@ select:focus-visible, input:focus-visible, .detail-close:focus-visible,
 .takeaway .label .icon { font-size: 12px; }
 
 .takeaway-none {
-  margin: 0 0 14px;
-  font-size: 12.5px;
-  color: var(--muted);
+  margin: 0 0 13px;
+  font-size: 11.5px;
+  color: var(--faint);
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
 }
 
-.takeaway-none .icon { font-size: 14px; color: var(--faint); }
+.takeaway-none .icon { font-size: 13px; color: var(--faint); }
 
 .card-actions { display: flex; gap: 9px; flex-wrap: wrap; }
 
@@ -728,8 +759,9 @@ select:focus-visible, input:focus-visible, .detail-close:focus-visible,
   color: var(--ink);
   font-weight: 650;
   font-size: 16px;
+  text-wrap: balance;
 }
-.empty-state p { margin: 0 auto; font-size: 14px; color: var(--muted); max-width: 52ch; }
+.empty-state p { margin: 0 auto; font-size: 14px; color: var(--muted); max-width: 52ch; text-wrap: pretty; }
 
 .notice {
   display: flex;
@@ -885,6 +917,7 @@ select:focus-visible, input:focus-visible, .detail-close:focus-visible,
   font-weight: 640;
   line-height: 1.28;
   letter-spacing: -0.01em;
+  text-wrap: balance;
 }
 
 .provenance {
@@ -919,6 +952,7 @@ select:focus-visible, input:focus-visible, .detail-close:focus-visible,
   font-size: 12px;
   font-weight: 400;
   color: var(--ink-2);
+  overflow-wrap: anywhere;
 }
 
 .provenance a.source-link {
@@ -967,7 +1001,7 @@ select:focus-visible, input:focus-visible, .detail-close:focus-visible,
   color: var(--muted);
 }
 
-.summary-item p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--ink); }
+.summary-item p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--ink); text-wrap: pretty; }
 
 .ai-disclaimer {
   margin-top: 18px;
@@ -993,6 +1027,7 @@ select:focus-visible, input:focus-visible, .detail-close:focus-visible,
   line-height: 1.62;
   color: var(--ink-2);
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
   box-shadow: var(--shadow-sm);
 }
 
@@ -1023,6 +1058,7 @@ select:focus-visible, input:focus-visible, .detail-close:focus-visible,
   font-size: 12.5px;
   color: var(--muted);
   max-width: 80ch;
+  text-wrap: pretty;
 }
 
 /* ============================================================ responsive */
