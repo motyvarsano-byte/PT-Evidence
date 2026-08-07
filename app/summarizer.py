@@ -193,41 +193,38 @@ class Summarizer:
         from google.genai import types
 
         response = self.client.models.generate_content(
-                model=self.model,
-                # No `tools` are configured — the model has no search,
-                # browsing, or function-calling capability whatsoever.
-                contents=[
-                    "Source material (the ONLY permitted grounding):\n\n"
-                    + json.dumps(source_material, ensure_ascii=False, indent=2)
-                ],
-                config=types.GenerateContentConfig(
-                    system_instruction=SYSTEM_PROMPT,
-                    response_mime_type="application/json",
-                    response_schema=SUMMARY_SCHEMA,
-                    temperature=0.0,
-                    max_output_tokens=4096,
-                    # Reasoning tokens are charged against max_output_tokens on
-                    # a thinking model, and a long abstract could spend nearly
-                    # the whole budget thinking — leaving the JSON answer
-                    # truncated (finish_reason MAX_TOKENS). Extracting fields
-                    # from supplied source text at temperature 0 needs no
-                    # reasoning, so the budget funds the answer instead.
-                    thinking_config=types.ThinkingConfig(thinking_budget=0),
-                ),
-            )
-            candidates = response.candidates or []
-            finish_reason = candidates[0].finish_reason if candidates else None
-            reason_name = getattr(finish_reason, "name", finish_reason)
-            if finish_reason is not None and reason_name != "STOP":
-                return {"status": "error"}
-            raw = json.loads(response.text)
-            # Keep only schema fields — the LLM never contributes identifiers.
-            summary = {f: str(raw[f]) for f in SUMMARY_FIELDS}
-        except Exception:
-            return {"status": "error"}
-
-        self.store.save_summary(article.pmid, cache_key=key, model=self.model, data=summary)
-        return {"status": "ok", "summary": summary}
+            model=self.model,
+            # No `tools` are configured — the model has no search,
+            # browsing, or function-calling capability whatsoever.
+            contents=[
+                "Source material (the ONLY permitted grounding):\n\n"
+                + json.dumps(source_material, ensure_ascii=False, indent=2)
+            ],
+            config=types.GenerateContentConfig(
+                system_instruction=SYSTEM_PROMPT,
+                response_mime_type="application/json",
+                response_schema=SUMMARY_SCHEMA,
+                temperature=0.0,
+                max_output_tokens=4096,
+                # Reasoning tokens are charged against max_output_tokens on
+                # a thinking model, and a long abstract could spend nearly
+                # the whole budget thinking — leaving the JSON answer
+                # truncated (finish_reason MAX_TOKENS). Extracting fields
+                # from supplied source text at temperature 0 needs no
+                # reasoning, so the budget funds the answer instead.
+                thinking_config=types.ThinkingConfig(thinking_budget=0),
+            ),
+        )
+        candidates = response.candidates or []
+        finish_reason = candidates[0].finish_reason if candidates else None
+        reason_name = getattr(finish_reason, "name", finish_reason)
+        if finish_reason is not None and reason_name != "STOP":
+            # Truncated or filtered output is never shown as a summary; a
+            # fresh attempt is worth one shot before giving up.
+            raise _Transient(f"finish_reason={reason_name}")
+        raw = json.loads(response.text)
+        # Keep only schema fields — the LLM never contributes identifiers.
+        return {f: str(raw[f]) for f in SUMMARY_FIELDS}
 
 
 def build_summarizer(store: Store, model: str = DEFAULT_MODEL) -> Summarizer:
