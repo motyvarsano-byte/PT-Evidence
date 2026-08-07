@@ -1,5 +1,60 @@
 # Build Status
 
+## 2026-08-07 — pre-use interface sweep
+
+Full functional and interface pass over the running app before daily use.
+Backend untouched; three frontend fixes.
+
+### Swept clean
+
+189 cards render in 0.5s (8,049 nodes, DOMContentLoaded 206ms) — no
+virtualization needed at this size. Zero console errors and zero failed
+requests across feed, filters, search, modal, and keyboard flows. No horizontal
+overflow at 1440/768/390px. Category, date and study-type filters all return
+correct counts. The modal is a real modal: focus moves in, Tab is trapped,
+Escape closes, focus returns to the invoking card, body scroll locks and
+`overscroll-behavior: contain` prevents scroll chaining. Search enforces the
+five-year window and shows the PRD's exact wording when nothing qualifies.
+Dark mode is fully tokenized, and native `<select>` carries explicit
+`background-color`/`color` so it stays readable in Windows dark mode. CSS
+honors `prefers-reduced-motion`, uses no `transition: all`, and the single
+`outline: none` has a visible focus replacement.
+
+All 177 feed studies with an abstract now have a cached AI takeaway
+(177/177 generated, zero failures). The two without one are exactly the two
+records PubMed carries no abstract for — correct per PRD §4.4.
+
+### Fixed
+
+1. **Back button left the app.** Opening a study pushed no history entry, so
+   the browser's Back — the reflex for "return to the results", especially on a
+   phone — exited the app entirely. An open study is now a history entry
+   (`#study/<pmid>`): Back closes the panel and returns to the feed. Closing via
+   the X or Escape rewinds that entry so the two paths cannot desync (verified
+   over repeated open/close cycles). Studies are now also deep-linkable —
+   a cold load of `#study/<pmid>` opens that study with the feed underneath, and
+   a hash pasted into an already-open tab opens it via `hashchange` (a
+   same-document navigation never reloads, so the boot check alone missed it).
+
+2. **Invisible separators.** `.dot-sep` and `.card-meta .sep` colored their `·`
+   glyph with `--line-strong`, a *border* token, which vanishes against the
+   surface — the search subheading read as words with gaps. Both now use
+   `--faint`.
+
+3. **Brand link `href="#"`** appended a bare `#` to the URL; now `href="/"`.
+
+### Known, not bugs
+
+- **82% of feed studies classify as "Other Study"** (155/189). These are all
+  2026 publications and 137 of them carry no MeSH terms yet — PubMed indexing
+  lags months behind publication, so the metadata to support a stronger label
+  genuinely does not exist. PRD Rule G requires exactly this conservative
+  behavior over guessing. Expect the mix to improve as records get indexed.
+- **Search results show no AI takeaway until opened.** Search reaches studies
+  outside the feed, which have no cached summary; the card shows "Summary not
+  generated yet" and opening one generates it in ~2s. Pre-generating 30 results
+  per search would cost ~2 minutes against the 15/minute quota.
+
 ## 2026-08-07 — first real-use round: AI summaries actually work
 
 The app had never been exercised against a live Gemini key end-to-end. On first
