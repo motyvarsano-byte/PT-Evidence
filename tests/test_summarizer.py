@@ -243,6 +243,41 @@ def test_permanent_error_is_not_retried(store):
     assert len(client.calls) == 1
 
 
+def test_quota_exhaustion_is_reported_distinctly_not_as_a_generic_failure(store):
+    """A 429 means "come back shortly", not "this study cannot be summarized" —
+    the free Gemini tier caps requests per minute, so the UI must be able to
+    say something the user can act on."""
+    client = FakeGemini(_payload(), fail_first=99,
+                        transient_exc=_ServerError(429, "RESOURCE_EXHAUSTED"))
+    s = Summarizer(store, client=client, retry_delays=(0, 0))
+    result = s.summarize(_article(), "Randomized Controlled Trial")
+    assert result["status"] == "rate_limited"
+    assert "summary" not in result
+
+
+def test_model_that_rejects_a_thinking_budget_still_gets_a_summary(store):
+    """Not every Gemini model accepts thinking_budget=0 — the lite tier rejects
+    it with 400 INVALID_ARGUMENT. That must degrade to the model's own default
+    rather than making every summary permanently unavailable."""
+    class _PickyModels(_Models):
+        def generate_content(self, **kwargs):
+            self.outer.calls.append(kwargs)
+            if kwargs["config"].thinking_config is not None:
+                raise _ServerError(400, "INVALID_ARGUMENT")
+            return self.outer.response
+
+    client = FakeGemini(_payload())
+    client.models = _PickyModels(client)
+    s = Summarizer(store, client=client, retry_delays=(0, 0))
+    result = s.summarize(_article(), "Randomized Controlled Trial")
+    assert result["status"] == "ok"
+    assert client.calls[-1]["config"].thinking_config is None
+    # The rejection is remembered, so the next article does not pay for it.
+    s.summarize(_article(pmid="2"), "Randomized Controlled Trial")
+    assert client.calls[-1]["config"].thinking_config is None
+    assert len(client.calls) == 3
+
+
 def test_truncated_output_is_retried_too(store):
     """MAX_TOKENS is not an exception — it comes back as a normal response with
     a non-STOP finish reason, so the retry loop must cover it as well."""
