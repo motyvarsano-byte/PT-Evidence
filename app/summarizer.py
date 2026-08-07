@@ -25,7 +25,12 @@ import time
 from .evidence.models import Article
 from .store import Store
 
-DEFAULT_MODEL = os.environ.get("PT_EVIDENCE_MODEL", "gemini-3.5-flash")
+# The lite tier is the right default for this workload: one grounded
+# extraction per opened article, no reasoning required. It also has a far
+# more usable free-tier allowance — the full flash model caps the free tier
+# at 20 requests *per day*, which a single browsing session exhausts, while
+# lite allows 15 per minute. Override with PT_EVIDENCE_MODEL.
+DEFAULT_MODEL = os.environ.get("PT_EVIDENCE_MODEL", "gemini-3.5-flash-lite")
 PROMPT_VERSION = "2"
 
 # The ten clinical sections required by the PRD, plus the short card takeaway.
