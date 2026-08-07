@@ -482,6 +482,11 @@ async function openDetail(pmid, trigger) {
         "<strong>AI summaries are not configured.</strong> Set <code>GEMINI_API_KEY</code> " +
         "(see README) and restart the app to enable grounded clinical summaries. " +
         "The validated source record above is unaffected.");
+    } else if (result.status === "rate_limited") {
+      summaryEl.innerHTML = notice("warn",
+        "<strong>AI request quota reached.</strong> The free Gemini tier limits how many " +
+        "summaries can be generated per minute. Reopen this study in a minute to generate it — " +
+        "the validated source record above is unaffected.");
     } else {
       summaryEl.innerHTML = notice("error",
         "<strong>AI summarization failed.</strong> The validated source record is still shown — " +
