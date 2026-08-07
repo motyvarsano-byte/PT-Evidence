@@ -678,7 +678,7 @@ select:focus-visible, input:focus-visible, .detail-close:focus-visible,
   margin-bottom: 13px;
 }
 
-.card-meta .sep { color: var(--line-strong); }
+.card-meta .sep { color: var(--faint); }
 
 .card-meta .id {
   font-family: var(--mono);
