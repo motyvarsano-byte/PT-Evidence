@@ -50,11 +50,24 @@ class FakeGemini:
     client.models.generate_content(...) -> response.text / response.candidates.
     """
 
-    def __init__(self, payload=None, exc=None, finish_reason="STOP"):
+    def __init__(self, payload=None, exc=None, finish_reason="STOP",
+                 fail_first=0, transient_exc=None):
         self.calls = []
         self.exc = exc
+        # `fail_first` transient failures, then the normal response — models
+        # the real "503 high demand" spikes the Gemini endpoint returns.
+        self.fail_first = fail_first
+        self.transient_exc = transient_exc or _ServerError(503, "UNAVAILABLE. high demand")
         self.response = _Response(payload or {}, finish_reason=finish_reason)
         self.models = _Models(self)
+
+
+class _ServerError(Exception):
+    """Shaped like google.genai.errors.APIError: carries a `code`."""
+
+    def __init__(self, code, message):
+        super().__init__(f"{code} {message}")
+        self.code = code
 
 
 def _payload(**overrides):
