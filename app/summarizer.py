@@ -174,28 +174,37 @@ class Summarizer:
             "publication_types": article.publication_types,
             "evidence_classification": evidence_class,
         }
-        summary = self._generate_with_retry(source_material)
+        summary, failure = self._generate_with_retry(source_material)
         if summary is None:
-            return {"status": "error"}
+            return {"status": failure}
 
         self.store.save_summary(article.pmid, cache_key=key, model=self.model, data=summary)
         return {"status": "ok", "summary": summary}
 
-    def _generate_with_retry(self, source_material: dict) -> dict | None:
+    def _generate_with_retry(self, source_material: dict) -> tuple[dict | None, str]:
         """One grounded generation attempt per pass, retrying only outcomes
-        that a later attempt could plausibly fix. Returns None on failure —
-        an unavailable summary never blocks the validated record itself."""
+        that a later attempt could plausibly fix. On failure returns
+        (None, status) — an unavailable summary never blocks the validated
+        record itself."""
+        failure = "error"
         for attempt in range(len(self.retry_delays) + 1):
             try:
-                return self._generate(source_material)
+                return self._generate(source_material), "ok"
             except _Transient:
                 pass
             except Exception as exc:
-                if not _is_transient(exc):
-                    return None
+                if _rejects_thinking_config(exc) and self._send_thinking_config:
+                    # Not a real failure: this model runs on its own thinking
+                    # default. Drop the setting and retry immediately.
+                    self._send_thinking_config = False
+                    continue
+                if _is_rate_limited(exc):
+                    failure = "rate_limited"
+                elif not _is_transient(exc):
+                    return None, "error"
             if attempt < len(self.retry_delays):
                 time.sleep(self.retry_delays[attempt])
-        return None
+        return None, failure
 
     def _generate(self, source_material: dict) -> dict:
         """Raises on failure: `_Transient` for a retryable outcome, anything
