@@ -595,3 +595,4 @@ document.addEventListener("keydown", (event) => {
 
 loadStatus();
 loadFeed();
+openDetailFromHash();
