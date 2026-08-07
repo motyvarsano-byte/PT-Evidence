@@ -164,6 +164,30 @@ class Summarizer:
             "publication_types": article.publication_types,
             "evidence_classification": evidence_class,
         }
+        summary = self._generate_with_retry(source_material)
+        if summary is None:
+            return {"status": "error"}
+
+        self.store.save_summary(article.pmid, cache_key=key, model=self.model, data=summary)
+        return {"status": "ok", "summary": summary}
+
+    def _generate_with_retry(self, source_material: dict) -> dict | None:
+        """One grounded generation attempt per pass, retrying only outcomes
+        that a later attempt could plausibly fix. Returns None on failure —
+        an unavailable summary never blocks the validated record itself."""
+        for attempt in range(len(self.retry_delays) + 1):
+            try:
+                return self._generate(source_material)
+            except _Transient:
+                pass
+            except Exception as exc:
+                if not _is_transient(exc):
+                    return None
+            if attempt < len(self.retry_delays):
+                time.sleep(self.retry_delays[attempt])
+        return None
+
+    def _generate(self, source_material: dict) -> dict:
         try:
             from google.genai import types
 
