@@ -123,12 +123,28 @@ _TRANSIENT_MARKERS = (
 RETRY_DELAYS = (1.5, 4.0)
 
 
-def _is_transient(exc: Exception) -> bool:
+def _status_code(exc: Exception):
     code = getattr(exc, "code", None) or getattr(exc, "status_code", None)
-    if isinstance(code, int):
+    return code if isinstance(code, int) else None
+
+
+def _is_transient(exc: Exception) -> bool:
+    code = _status_code(exc)
+    if code is not None:
         return code in _TRANSIENT_STATUS
     text = str(exc)
     return any(marker in text for marker in _TRANSIENT_MARKERS)
+
+
+def _is_rate_limited(exc: Exception) -> bool:
+    return _status_code(exc) == 429 or "RESOURCE_EXHAUSTED" in str(exc)
+
+
+def _rejects_thinking_config(exc: Exception) -> bool:
+    """A model that will not accept an explicit thinking budget answers 400
+    INVALID_ARGUMENT — permanent for that model, but fixable by dropping the
+    setting rather than by giving up on the summary."""
+    return _status_code(exc) == 400 or "INVALID_ARGUMENT" in str(exc)
 
 
 class _Transient(Exception):
