@@ -176,3 +176,21 @@ def test_grounding_prompt_contains_only_source_material(store):
     # Structured output is enforced via a JSON schema, not free text.
     assert call["config"].response_mime_type == "application/json"
     assert call["config"].response_schema["required"] == SUMMARY_FIELDS
+
+
+def test_model_thinking_is_disabled_so_the_budget_funds_the_answer(store):
+    """Thinking tokens are billed against max_output_tokens on a thinking model.
+
+    With thinking left on, a long abstract burned ~3.9k of the 4k budget on
+    reasoning and the JSON answer was cut off mid-string (finish MAX_TOKENS),
+    which the finish-reason gate correctly reported as "error" — i.e. no
+    summary at all for exactly the longest, most informative studies.
+    Grounded field extraction at temperature 0 does not need reasoning tokens.
+    """
+    client = FakeGemini(_payload())
+    s = Summarizer(store, client=client)
+    s.summarize(_article(), "Randomized Controlled Trial")
+    (call,) = client.calls
+    thinking = call["config"].thinking_config
+    assert thinking is not None, "thinking must be explicitly configured, not left to the model default"
+    assert thinking.thinking_budget == 0
