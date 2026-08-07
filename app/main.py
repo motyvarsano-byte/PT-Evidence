@@ -92,6 +92,7 @@ def _serialize(article: Article, evidence_class: str, category: str | None,
         "url": article.url,
         "has_abstract": bool(article.abstract.strip()),
         "ai_takeaway": (cached or {}).get("takeaway"),
+        "correction_flag": _correction_flag(article),
     }
 
 
