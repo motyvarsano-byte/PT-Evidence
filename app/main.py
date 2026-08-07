@@ -88,6 +88,7 @@ def _feed_is_stale(last_refresh: str | None) -> bool:
 
 def create_app(store: Store, pubmed, summarizer: Summarizer) -> FastAPI:
     app = FastAPI(title="PT Evidence", docs_url=None, redoc_url=None)
+    _add_basic_auth(app)
 
     @app.get("/api/status")
     def status():
