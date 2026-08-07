@@ -15,6 +15,16 @@ const EVIDENCE_RANK = {
 
 const CATEGORY_LABELS = { orthopedics: "Orthopedics", pelvic_floor: "Pelvic floor" };
 
+// PRD Rule F: a correction or expression of concern short of outright
+// retraction (which never reaches here — the validator excludes it) is
+// flagged, not hidden.
+const CORRECTION_LABELS = {
+  ExpressionOfConcernIn: "Expression of concern published",
+  ErratumIn: "Erratum published",
+  CorrectedAndRepublishedIn: "Corrected and republished",
+  PartialRetractionIn: "Partial retraction published",
+};
+
 const SUMMARY_SECTIONS = [
   ["clinical_question", "Clinical question"],
   ["study_design", "Study design"],
