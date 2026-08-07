@@ -231,7 +231,10 @@ class Summarizer:
                 # truncated (finish_reason MAX_TOKENS). Extracting fields
                 # from supplied source text at temperature 0 needs no
                 # reasoning, so the budget funds the answer instead.
-                thinking_config=types.ThinkingConfig(thinking_budget=0),
+                thinking_config=(
+                    types.ThinkingConfig(thinking_budget=0)
+                    if self._send_thinking_config else None
+                ),
             ),
         )
         candidates = response.candidates or []
