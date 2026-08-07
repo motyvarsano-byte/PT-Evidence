@@ -516,16 +516,32 @@ function updateCardTakeaway(pmid, takeaway) {
   });
 }
 
-function closeDetail() {
-  $("#detail-overlay").hidden = true;
+/* Dismiss the panel. Closing via the button or Escape rewinds the history
+   entry that opening pushed; closing *because* of Back must not rewind
+   again, or it would step back twice. */
+function closeDetail({ fromHistory = false } = {}) {
+  const overlay = $("#detail-overlay");
+  if (overlay.hidden) return;
+  overlay.hidden = true;
   document.body.style.overflow = "";
   if (lastFocused && typeof lastFocused.focus === "function") lastFocused.focus();
   lastFocused = null;
+  if (!fromHistory && history.state && history.state.detail) history.back();
 }
 
 document.querySelectorAll("[data-close]").forEach((el) =>
-  el.addEventListener("click", closeDetail)
+  el.addEventListener("click", () => closeDetail())
 );
+
+window.addEventListener("popstate", () => {
+  if (!$("#detail-overlay").hidden) closeDetail({ fromHistory: true });
+});
+
+/* A reloaded or shared #study/<pmid> link reopens that study. */
+function openDetailFromHash() {
+  const match = /^#study\/(.+)$/.exec(location.hash);
+  if (match) openDetail(decodeURIComponent(match[1]), null);
+}
 
 /* Focusable elements inside a container, in DOM order, visible only. */
 function focusablesIn(container) {
