@@ -436,6 +436,10 @@ async function openDetail(pmid, trigger) {
   const body = $("#detail-body");
   lastFocused = trigger || document.activeElement;
   overlay.hidden = false;
+  // The open study is a history entry, so Back closes the panel and returns
+  // to the list — on a phone especially, Back is the reflex for "go back to
+  // the results", and without this it would leave the app entirely.
+  history.pushState({ detail: pmid }, "", `#study/${encodeURIComponent(pmid)}`);
   document.body.style.overflow = "hidden";
   $(".detail-close").focus();
   body.innerHTML = '<div class="gen-state"><div class="spinner"></div>Loading validated source record…</div>';
