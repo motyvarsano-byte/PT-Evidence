@@ -210,3 +210,44 @@ def test_model_thinking_is_disabled_so_the_budget_funds_the_answer(store):
     thinking = call["config"].thinking_config
     assert thinking is not None, "thinking must be explicitly configured, not left to the model default"
     assert thinking.thinking_budget == 0
+
+
+def test_transient_provider_error_is_retried_and_then_succeeds(store):
+    """Gemini returns 503 "high demand" sporadically; a single-user app that
+    gives up on the first one shows "summary unavailable" for a study that is
+    perfectly summarizable a second later."""
+    client = FakeGemini(_payload(), fail_first=2)
+    s = Summarizer(store, client=client, retry_delays=(0, 0))
+    result = s.summarize(_article(), "Randomized Controlled Trial")
+    assert result["status"] == "ok"
+    assert len(client.calls) == 3
+
+
+def test_retries_are_bounded_and_still_fail_safe(store):
+    client = FakeGemini(_payload(), fail_first=99)
+    s = Summarizer(store, client=client, retry_delays=(0, 0))
+    result = s.summarize(_article(), "Randomized Controlled Trial")
+    assert result["status"] == "error"
+    assert "summary" not in result
+    assert len(client.calls) == 3
+
+
+def test_permanent_error_is_not_retried(store):
+    """A 400 (bad request/bad key) will never succeed on retry — retrying it
+    just makes every article detail view hang for the retry backoff."""
+    client = FakeGemini(_payload(), fail_first=99,
+                        transient_exc=_ServerError(400, "INVALID_ARGUMENT"))
+    s = Summarizer(store, client=client, retry_delays=(0, 0))
+    result = s.summarize(_article(), "Randomized Controlled Trial")
+    assert result["status"] == "error"
+    assert len(client.calls) == 1
+
+
+def test_truncated_output_is_retried_too(store):
+    """MAX_TOKENS is not an exception — it comes back as a normal response with
+    a non-STOP finish reason, so the retry loop must cover it as well."""
+    client = FakeGemini(_payload(), finish_reason="MAX_TOKENS")
+    s = Summarizer(store, client=client, retry_delays=(0, 0))
+    result = s.summarize(_article(), "Randomized Controlled Trial")
+    assert result["status"] == "error"
+    assert len(client.calls) == 3
