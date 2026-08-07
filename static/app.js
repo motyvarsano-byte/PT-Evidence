@@ -543,11 +543,18 @@ window.addEventListener("popstate", () => {
   if (!$("#detail-overlay").hidden) closeDetail({ fromHistory: true });
 });
 
-/* A reloaded or shared #study/<pmid> link reopens that study. */
+/* A reloaded or pasted #study/<pmid> link opens that study. Pasting the URL
+   into an already-open tab is a same-document navigation — it fires
+   hashchange, never a reload — so the boot-time check alone would miss it.
+   Closing is left to popstate; this only ever opens. */
 function openDetailFromHash() {
   const match = /^#study\/(.+)$/.exec(location.hash);
-  if (match) openDetail(decodeURIComponent(match[1]), null, { pushHistory: false });
+  if (match && $("#detail-overlay").hidden) {
+    openDetail(decodeURIComponent(match[1]), null, { pushHistory: false });
+  }
 }
+
+window.addEventListener("hashchange", openDetailFromHash);
 
 /* Focusable elements inside a container, in DOM order, visible only. */
 function focusablesIn(container) {
