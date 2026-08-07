@@ -25,6 +25,26 @@ STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 FEED_STALE_HOURS = 24
 WINDOW_YEARS = 5
 
+# PRD Rule F: outright retraction is rejected before a record ever reaches
+# here (validator REJECT_RETRACTED); these are the weaker "should be flagged"
+# signals — a correction or expression of concern that doesn't disqualify the
+# record but the clinician should know about. Ordinary discourse reftypes
+# (CommentIn/CommentOn, a citation from an unrelated paper) are deliberately
+# excluded so the flag stays meaningful.
+_CORRECTION_FLAG_REFTYPES = (
+    "ExpressionOfConcernIn",
+    "ErratumIn",
+    "CorrectedAndRepublishedIn",
+    "PartialRetractionIn",
+)
+
+
+def _correction_flag(article: Article) -> str | None:
+    for reftype in _CORRECTION_FLAG_REFTYPES:
+        if reftype in article.correction_reftypes:
+            return reftype
+    return None
+
 
 def _add_basic_auth(app: FastAPI) -> None:
     """Gate every request behind HTTP Basic Auth, but only when both
