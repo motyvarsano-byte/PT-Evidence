@@ -154,6 +154,13 @@ class Summarizer:
                     response_schema=SUMMARY_SCHEMA,
                     temperature=0.0,
                     max_output_tokens=4096,
+                    # Reasoning tokens are charged against max_output_tokens on
+                    # a thinking model, and a long abstract could spend nearly
+                    # the whole budget thinking — leaving the JSON answer
+                    # truncated (finish_reason MAX_TOKENS). Extracting fields
+                    # from supplied source text at temperature 0 needs no
+                    # reasoning, so the budget funds the answer instead.
+                    thinking_config=types.ThinkingConfig(thinking_budget=0),
                 ),
             )
             candidates = response.candidates or []
