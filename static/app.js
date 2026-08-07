@@ -611,4 +611,4 @@ document.addEventListener("keydown", (event) => {
 
 loadStatus();
 loadFeed();
-openDetailFromHash();
+openDetailFromHash({ cold: true });
