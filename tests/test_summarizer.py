@@ -233,14 +233,27 @@ def test_retries_are_bounded_and_still_fail_safe(store):
 
 
 def test_permanent_error_is_not_retried(store):
-    """A 400 (bad request/bad key) will never succeed on retry — retrying it
-    just makes every article detail view hang for the retry backoff."""
+    """A 404 (unknown model) will never succeed on retry — retrying it just
+    makes every article detail view hang for the retry backoff."""
+    client = FakeGemini(_payload(), fail_first=99,
+                        transient_exc=_ServerError(404, "NOT_FOUND"))
+    s = Summarizer(store, client=client, retry_delays=(0, 0))
+    result = s.summarize(_article(), "Randomized Controlled Trial")
+    assert result["status"] == "error"
+    assert len(client.calls) == 1
+
+
+def test_a_400_that_survives_dropping_the_thinking_config_is_permanent(store):
+    """The thinking-config fallback gets exactly one shot; a 400 that persists
+    without it is a genuinely bad request and must stop there."""
     client = FakeGemini(_payload(), fail_first=99,
                         transient_exc=_ServerError(400, "INVALID_ARGUMENT"))
     s = Summarizer(store, client=client, retry_delays=(0, 0))
     result = s.summarize(_article(), "Randomized Controlled Trial")
     assert result["status"] == "error"
-    assert len(client.calls) == 1
+    assert len(client.calls) == 2
+    assert client.calls[0]["config"].thinking_config is not None
+    assert client.calls[1]["config"].thinking_config is None
 
 
 def test_quota_exhaustion_is_reported_distinctly_not_as_a_generic_failure(store):
