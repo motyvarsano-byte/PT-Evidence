@@ -473,6 +473,10 @@ async function openDetail(pmid, trigger, { pushHistory = true } = {}) {
     return;
   }
 
+  const correctionNotice = article.correction_flag
+    ? notice("warn", `<strong>${esc(CORRECTION_LABELS[article.correction_flag] || "Correction published")}.</strong> Review the original publication for the current status before relying on this record.`)
+    : "";
+
   body.innerHTML = `
     <div class="detail-evidence">
       ${pyramidGlyph(article.evidence_class)}
@@ -481,6 +485,7 @@ async function openDetail(pmid, trigger, { pushHistory = true } = {}) {
     </div>
     <h2 class="detail-title" id="detail-title">${esc(article.title)}</h2>
     ${provenanceHtml(article)}
+    ${correctionNotice}
     <div class="section-label">AI clinical summary</div>
     <div id="detail-summary">
       <div class="gen-state"><div class="spinner"></div>
