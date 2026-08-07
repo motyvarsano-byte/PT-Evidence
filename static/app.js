@@ -546,7 +546,7 @@ window.addEventListener("popstate", () => {
 /* A reloaded or shared #study/<pmid> link reopens that study. */
 function openDetailFromHash() {
   const match = /^#study\/(.+)$/.exec(location.hash);
-  if (match) openDetail(decodeURIComponent(match[1]), null);
+  if (match) openDetail(decodeURIComponent(match[1]), null, { pushHistory: false });
 }
 
 /* Focusable elements inside a container, in DOM order, visible only. */
