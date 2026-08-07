@@ -318,7 +318,9 @@ select:focus-visible, input:focus-visible, .detail-close:focus-visible,
 
 .view-sub strong { color: var(--ink-2); font-weight: 600; }
 
-.dot-sep { color: var(--line-strong); margin: 0 7px; }
+/* A separator glyph is text, not a border — coloured with a border token it
+   is invisible against the surface. --faint keeps it subordinate but legible. */
+.dot-sep { color: var(--faint); margin: 0 7px; }
 
 .view-head-side { display: flex; align-items: center; gap: 16px; }
 
