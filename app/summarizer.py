@@ -188,10 +188,11 @@ class Summarizer:
         return None
 
     def _generate(self, source_material: dict) -> dict:
-        try:
-            from google.genai import types
+        """Raises on failure: `_Transient` for a retryable outcome, anything
+        else for a permanent one. Returns the schema-filtered summary."""
+        from google.genai import types
 
-            response = self.client.models.generate_content(
+        response = self.client.models.generate_content(
                 model=self.model,
                 # No `tools` are configured — the model has no search,
                 # browsing, or function-calling capability whatsoever.
