@@ -143,6 +143,10 @@ class Summarizer:
         self.client = client
         self.model = model
         self.retry_delays = retry_delays
+        # Some models reject an explicit thinking budget (400 INVALID_ARGUMENT)
+        # and must run on their own default. Discovered on first rejection and
+        # remembered, so only one article ever pays for the discovery.
+        self._send_thinking_config = True
 
     @property
     def available(self) -> bool:
