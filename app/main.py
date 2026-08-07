@@ -6,11 +6,14 @@ fabricated records (PRD §4.4).
 """
 from __future__ import annotations
 
+import base64
+import os
+import secrets
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Query
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from .evidence.models import Article
@@ -21,6 +24,33 @@ from .summarizer import Summarizer, summary_cache_key
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 FEED_STALE_HOURS = 24
 WINDOW_YEARS = 5
+
+
+def _add_basic_auth(app: FastAPI) -> None:
+    """Gate every request behind HTTP Basic Auth, but only when both
+    APP_USERNAME and APP_PASSWORD are set. The PRD scopes authentication out
+    for local, single-user use (§4.5) — that assumption holds on localhost,
+    not once the app is reachable beyond it (a tunnel, a hosted deploy), where
+    an unauthenticated instance is reachable by anyone with the URL. Unset by
+    default so local development is unaffected."""
+    username = os.environ.get("APP_USERNAME")
+    password = os.environ.get("APP_PASSWORD")
+    if not username or not password:
+        return
+
+    challenge = Response(status_code=401, headers={"WWW-Authenticate": 'Basic realm="PT Evidence"'})
+
+    @app.middleware("http")
+    async def require_basic_auth(request, call_next):
+        scheme, _, credentials = request.headers.get("authorization", "").partition(" ")
+        if scheme.lower() == "basic" and credentials:
+            try:
+                supplied_user, _, supplied_pass = base64.b64decode(credentials).decode("utf-8").partition(":")
+            except (ValueError, UnicodeDecodeError):
+                supplied_user = supplied_pass = ""
+            if secrets.compare_digest(supplied_user, username) and secrets.compare_digest(supplied_pass, password):
+                return await call_next(request)
+        return challenge
 
 
 def _serialize(article: Article, evidence_class: str, category: str | None,
