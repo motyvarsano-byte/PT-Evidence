@@ -122,6 +122,10 @@ function cardHtml(item, { showCategory }) {
     ? `<span class="cat-tag cat-${esc(item.category)}">${esc(CATEGORY_LABELS[item.category] || item.category)}</span>`
     : "";
 
+  const correctionNotice = item.correction_flag
+    ? notice("warn", `<strong>${esc(CORRECTION_LABELS[item.correction_flag] || "Correction published")}.</strong> Review the original publication for the current status before relying on this record.`)
+    : "";
+
   return `
   <article class="card" data-level="${rank}" style="animation-delay:${Math.min(item._i * 45, 400)}ms">
     <div class="card-body">
@@ -137,6 +141,7 @@ function cardHtml(item, { showCategory }) {
       </div>
       <h2 class="card-title"><button data-pmid="${esc(item.pmid)}">${esc(item.title)}</button></h2>
       <div class="card-meta">${meta}</div>
+      ${correctionNotice}
       ${takeaway}
       <div class="card-actions">
         <button class="btn btn-small btn-primary" data-pmid="${esc(item.pmid)}">${ICONS.doc}View summary</button>
