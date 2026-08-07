@@ -37,6 +37,9 @@ class _Models:
 
     def generate_content(self, **kwargs):
         self.outer.calls.append(kwargs)
+        if self.outer.fail_first:
+            self.outer.fail_first -= 1
+            raise self.outer.transient_exc
         if self.outer.exc is not None:
             raise self.outer.exc
         return self.outer.response
