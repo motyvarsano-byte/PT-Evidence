@@ -431,15 +431,21 @@ function summaryHtml(summary) {
 
 let lastFocused = null;
 
-async function openDetail(pmid, trigger) {
+async function openDetail(pmid, trigger, { pushHistory = true } = {}) {
   const overlay = $("#detail-overlay");
   const body = $("#detail-body");
   lastFocused = trigger || document.activeElement;
   overlay.hidden = false;
   // The open study is a history entry, so Back closes the panel and returns
   // to the list — on a phone especially, Back is the reflex for "go back to
-  // the results", and without this it would leave the app entirely.
-  history.pushState({ detail: pmid }, "", `#study/${encodeURIComponent(pmid)}`);
+  // the results", and without this it would leave the app entirely. Opening
+  // from an existing #study/<pmid> URL is already that entry, so it does not
+  // push a second one.
+  if (pushHistory) {
+    history.pushState({ detail: pmid }, "", `#study/${encodeURIComponent(pmid)}`);
+  } else {
+    history.replaceState({ detail: pmid }, "", location.hash);
+  }
   document.body.style.overflow = "hidden";
   $(".detail-close").focus();
   body.innerHTML = '<div class="gen-state"><div class="spinner"></div>Loading validated source record…</div>';
