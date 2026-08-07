@@ -189,7 +189,7 @@ putting them in the code. Set these in Render:
 |---|---|---|
 | `GEMINI_API_KEY` | *your key from aistudio.google.com/apikey* | Needed for AI summaries |
 | `PYTHON_VERSION` | `3.12.10` | Set automatically by `render.yaml` |
-| `PT_EVIDENCE_MODEL` | `gemini-3.5-flash` | Optional (default) |
+| `PT_EVIDENCE_MODEL` | `gemini-3.5-flash-lite` | Optional (default) |
 
 **To add/edit them manually:** open your service → **Environment** tab (left
 sidebar) → **Add Environment Variable** → type the **Key** and **Value** →
@@ -217,7 +217,7 @@ sidebar) → **Add Environment Variable** → type the **Key** and **Value** →
    - Add `/api/status` to the URL, i.e. open
      `https://pt-evidence.onrender.com/api/status`. You should see something like:
      ```json
-     {"ai":"ready","model":"gemini-3.5-flash", ...}
+     {"ai":"ready","model":"gemini-3.5-flash-lite", ...}
      ```
      - `"ai":"ready"` → your Gemini key is working. 🎉
      - `"ai":"no_api_key"` → the app works, but you haven't set a valid

@@ -1,5 +1,72 @@
 # Build Status
 
+## 2026-08-07 — first real-use round: AI summaries actually work
+
+The app had never been exercised against a live Gemini key end-to-end. On first
+real use, AI summaries failed for a large share of studies. Three distinct
+causes, all in `app/summarizer.py`; retrieval, validation and the UI were not
+touched. 129 → 137 tests.
+
+### 1. Thinking tokens were eating the output budget
+
+`gemini-3.5-flash` is a thinking model, and reasoning tokens are billed against
+`max_output_tokens`. On a long abstract the model spent ~3,930 of the 4,096
+budget thinking, leaving ~150 tokens for the answer — the JSON came back cut off
+mid-string with `finish_reason=MAX_TOKENS`, which the finish-reason gate
+correctly refused to render. The effect was backwards from what you'd want: the
+longest, most informative studies were exactly the ones with no summary.
+
+Fix: `thinking_config=ThinkingConfig(thinking_budget=0)`. Extracting stated
+fields from supplied source text at temperature 0 needs no reasoning, so the
+whole budget funds the answer. Observed answers are ~600–800 tokens, well
+inside 4,096.
+
+Some models (the lite tier) reject an explicit thinking budget with
+`400 INVALID_ARGUMENT`. That is detected on the first rejection, the setting is
+dropped, and the choice is remembered on the instance — one article pays for the
+discovery, not every article.
+
+### 2. No retry on transient provider errors
+
+Gemini returns `503 UNAVAILABLE` ("high demand") sporadically. A single-user app
+that gives up on the first one shows "summary unavailable" for a study that
+summarizes fine a second later. Added a bounded retry (two retries, 1.5s then
+4.0s) covering transient HTTP statuses *and* non-STOP finish reasons — a
+truncated response is not an exception, so it needed to be routed into the same
+loop. Permanent failures (404 unknown model, a 400 that survives dropping the
+thinking config) still fail on the first attempt rather than stalling the
+request for the backoff.
+
+### 3. Default model had an unusable free-tier quota
+
+`gemini-3.5-flash` free tier is capped at **20 requests per day**
+(`GenerateRequestsPerDayPerProjectPerModel-FreeTier`) — a single browsing
+session exhausts it, and every subsequent study shows a failure. Default is now
+`gemini-3.5-flash-lite`, whose limit is 15 requests **per minute**; it returns
+the full schema with equal fidelity in ~1.8s. `PT_EVIDENCE_MODEL` still
+overrides, and the name was aligned in `.env.example`, `render.yaml`, `run.py`,
+`README.md` and `DEPLOYMENT.md`.
+
+Quota exhaustion now returns a distinct `rate_limited` status instead of a
+generic `error`, and `static/app.js` renders it as an actionable warning
+("reopen this study in a minute") rather than "summarization failed". This is
+the only frontend change in this round.
+
+### Verification
+
+- 137 tests passing (8 new in `tests/test_summarizer.py`).
+- Live end-to-end against the real key: 10/10 consecutive articles summarized,
+  ~1.8s each, zero failures. Before the round the same set produced 6 failures.
+- Live PubMed refresh succeeded (78 new studies; feed now 189 items) and
+  re-validation checked 25 cached records, removing none.
+- Clinical search returns 30 ranked results for "pelvic floor muscle training for
+  postpartum urinary incontinence" with the five-year window enforced
+  (2021-08-08 … 2026-08-07).
+- Feed and article-detail views screenshot-verified in headless Chrome: all ten
+  PRD §3.4 summary sections render, unreported fields correctly read "Not
+  reported in available source information", and the source abstract is shown
+  verbatim beneath the AI block.
+
 ## 2026-07-20 — P0 review-fix round
 
 Closed the three P0 gaps from the prior code review. Scope was deliberately limited to P0 only (no P1/P2 work): the UI, the PubMed retrieval pipeline, and the validator's hard-gate philosophy were all left untouched — only ranking and classification logic (additive, non-eligibility-affecting) and a new periodic re-validation step were added.
