@@ -194,6 +194,42 @@ def test_article_detail_404(store):
     assert _client(store).get("/api/article/none").status_code == 404
 
 
+def test_feed_flags_a_correction_or_expression_of_concern(store):
+    """PRD Rule F: 'Records with relevant corrections or expressions of
+    concern should be flagged' — this is distinct from and weaker than
+    retraction (which is an outright REJECT_RETRACTED, never reaches the
+    feed). The parser already captures every CommentsCorrections RefType
+    PubMed reports; it must actually reach the API for the UI to show it."""
+    pubmed = FakePubMed(pages=[["1"]], articles=[
+        _article("1", correction_reftypes=["ExpressionOfConcernIn"]),
+    ])
+    client = _client(store, pubmed=pubmed)
+    client.post("/api/refresh")
+    item = client.get("/api/feed").json()["items"][0]
+    assert item["correction_flag"] == "ExpressionOfConcernIn"
+
+
+def test_feed_does_not_flag_an_unrelated_comment(store):
+    """CommentIn/CommentOn are ordinary scholarly discourse, not a correction
+    or expression of concern — flagging them would train the clinician to
+    ignore the flag."""
+    pubmed = FakePubMed(pages=[["1"]], articles=[
+        _article("1", correction_reftypes=["CommentIn"]),
+    ])
+    client = _client(store, pubmed=pubmed)
+    client.post("/api/refresh")
+    item = client.get("/api/feed").json()["items"][0]
+    assert item["correction_flag"] is None
+
+
+def test_article_detail_also_carries_the_correction_flag(store):
+    store.upsert_articles([
+        (_article("1", correction_reftypes=["ErratumIn"]), "Randomized Controlled Trial"),
+    ])
+    body = _client(store).get("/api/article/1").json()
+    assert body["correction_flag"] == "ErratumIn"
+
+
 # ---------------------------------------------------------------- summary
 
 def test_summary_endpoint_no_key(store):
