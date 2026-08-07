@@ -105,11 +105,38 @@ def _default_client():
         return None
 
 
+# Retried statuses: rate limiting and provider-side capacity/outage. A 400
+# (bad request/bad key) or 404 (unknown model) will never succeed on retry,
+# so those fail immediately instead of stalling the request for the backoff.
+_TRANSIENT_STATUS = (408, 429, 500, 502, 503, 504)
+_TRANSIENT_MARKERS = (
+    "UNAVAILABLE", "RESOURCE_EXHAUSTED", "DEADLINE_EXCEEDED", "INTERNAL",
+    "timed out", "timeout", "Connection", "temporarily",
+)
+# Two retries after the first attempt, backing off in between.
+RETRY_DELAYS = (1.5, 4.0)
+
+
+def _is_transient(exc: Exception) -> bool:
+    code = getattr(exc, "code", None) or getattr(exc, "status_code", None)
+    if isinstance(code, int):
+        return code in _TRANSIENT_STATUS
+    text = str(exc)
+    return any(marker in text for marker in _TRANSIENT_MARKERS)
+
+
+class _Transient(Exception):
+    """Internal marker for a retryable non-exception outcome (e.g. a response
+    that came back truncated with finish_reason MAX_TOKENS)."""
+
+
 class Summarizer:
-    def __init__(self, store: Store, client=None, model: str = DEFAULT_MODEL):
+    def __init__(self, store: Store, client=None, model: str = DEFAULT_MODEL,
+                 retry_delays: tuple[float, ...] = RETRY_DELAYS):
         self.store = store
         self.client = client
         self.model = model
+        self.retry_delays = retry_delays
 
     @property
     def available(self) -> bool:
