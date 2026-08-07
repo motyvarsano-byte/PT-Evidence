@@ -547,14 +547,23 @@ window.addEventListener("popstate", () => {
    into an already-open tab is a same-document navigation — it fires
    hashchange, never a reload — so the boot-time check alone would miss it.
    Closing is left to popstate; this only ever opens. */
-function openDetailFromHash() {
+function openDetailFromHash({ cold = false } = {}) {
   const match = /^#study\/(.+)$/.exec(location.hash);
-  if (match && $("#detail-overlay").hidden) {
-    openDetail(decodeURIComponent(match[1]), null, { pushHistory: false });
+  if (!match || !$("#detail-overlay").hidden) return;
+  const pmid = decodeURIComponent(match[1]);
+  if (cold) {
+    // Landing directly on a study link: rewrite this entry as the feed and
+    // push the study on top, so Back lands on the feed instead of leaving
+    // the app. A pasted hash already made its own entry, so it only needs
+    // the state attached.
+    history.replaceState(null, "", location.pathname);
+    openDetail(pmid, null, { pushHistory: true });
+  } else {
+    openDetail(pmid, null, { pushHistory: false });
   }
 }
 
-window.addEventListener("hashchange", openDetailFromHash);
+window.addEventListener("hashchange", () => openDetailFromHash());
 
 /* Focusable elements inside a container, in DOM order, visible only. */
 function focusablesIn(container) {
