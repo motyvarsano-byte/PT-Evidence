@@ -35,7 +35,7 @@ MAX_WORKERS = 4
 # fixes the input, without weakening any evidence rule: trials come from the
 # same validated result set and are still shown with their own rank.
 TRIAL_CLASSES = frozenset({"Randomized Controlled Trial", "Controlled Clinical Trial"})
-MIN_TRIALS = 5
+MIN_TRIALS = 6
 # Figures cost two network calls each (search + license), so only the
 # strongest methods get one.
 MAX_FIGURE_LOOKUPS = 4
