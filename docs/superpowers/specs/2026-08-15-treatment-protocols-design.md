@@ -45,7 +45,7 @@ averaged, or generalized across studies.
 
 ```
 search query (existing run_search, cached)
-   ↓  top K=10 eligible studies, interventional designs first
+   ↓  select_studies: 12 eligible studies, 6 slots reserved for trials (§9)
 extractor.py   — one Gemini call per study, grounded in that study's
                  abstract only; structured output; temperature 0
    ↓
@@ -202,6 +202,14 @@ Unit (no network, no LLM):
 
 Live end-to-end against real PubMed + Open-i + Gemini before sign-off.
 
+## 8. Explicitly out of scope
+
+- Feed view (the request is about entering a pathology → Clinical Search).
+- Generating, drawing, or compositing any image.
+- Any non-academic image source (decided: PMC Open Access only).
+- Cross-study effect pooling or any statement stronger than what one
+  abstract states.
+
 ## 9. What the live runs changed
 
 Everything below was found by running the feature against the real PubMed,
@@ -272,11 +280,3 @@ cached.
 - **A number can be quoted from the right sentence in the wrong role.** The
   verifier narrows this by requiring the number to sit in the quoted span,
   but cannot close it. Every row links to its source.
-
-## 8. Explicitly out of scope
-
-- Feed view (the request is about entering a pathology → Clinical Search).
-- Generating, drawing, or compositing any image.
-- Any non-academic image source (decided: PMC Open Access only).
-- Cross-study effect pooling or any statement stronger than what one
-  abstract states.
