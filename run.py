@@ -38,6 +38,8 @@ def build_app():
     # Imports happen after .env so PT_EVIDENCE_MODEL / API key are visible.
     from app.evidence.pubmed_client import PubMedClient
     from app.main import create_app
+    from app.protocols.extractor import build_extractor
+    from app.protocols.figures import OpenIFigureSource
     from app.store import Store
     from app.summarizer import build_summarizer
 
