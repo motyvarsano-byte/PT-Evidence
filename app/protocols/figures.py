@@ -313,6 +313,12 @@ class OpenIFigureSource:
     ) -> Figure | None:
         """The best qualifying figure, or None when the service answered and
         nothing qualified. Raises FigureLookupError when it did not answer."""
+        required = topic_terms(source_names or [intervention])
+        if not required:
+            # Nothing specific enough to verify the figure is about this
+            # method (e.g. the "protocol not specified" bucket). Any picture
+            # we chose would be decoration, so there is no picture.
+            return None
         items = self.search(f"{intervention} {pathology}".strip())
         if not items:
             return None
@@ -320,6 +326,6 @@ class OpenIFigureSource:
             items,
             result_pmids,
             license_for=self.license_for,
-            required_terms=topic_terms(source_names or [intervention], pathology),
+            required_terms=required,
             exclude_pmcids=exclude_pmcids,
         )
