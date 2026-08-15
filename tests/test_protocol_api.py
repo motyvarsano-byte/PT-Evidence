@@ -239,6 +239,44 @@ def test_a_failed_lookup_is_not_remembered_as_no_figure_existing(store):
     assert recovered["pmcid"] == "4981065"
 
 
+def test_the_same_figure_is_never_shown_under_two_methods(store):
+    """Regression: splitting figures onto their own request gave each lookup
+    a fresh, empty "already used" set, so the panel-wide de-duplication
+    silently stopped working. Two headings sharing one picture reads as if
+    the app picked a stock image."""
+    pairs = [(article("1"), "Randomized Controlled Trial"),
+             (article("2"), "Randomized Controlled Trial")]
+    extractor = FakeExtractor({"1": [rec("1", "eccentric exercise")],
+                               "2": [rec("2", "dry needling")]})
+    figures = FakeFigures(FIGURE)  # the same figure for whatever is asked
+
+    first = figure_for_method(store, extractor, figures, pairs, "achilles",
+                              "Eccentric loading")
+    second = figure_for_method(store, extractor, figures, pairs, "achilles",
+                               "Dry needling")
+
+    assert first["pmcid"] == "4981065"
+    assert second is None, "the second method must not repeat the first's figure"
+
+
+def test_a_figure_from_a_displayed_study_is_labelled_as_such(store):
+    """Regression: the split also dropped the result-set PMIDs, so every
+    figure claimed to come from "another PMC article" even when it came
+    from a study on screen."""
+    pairs = [(article("26893309"), "Randomized Controlled Trial")]
+    extractor = FakeExtractor({"26893309": [rec("26893309")]})
+    seen = {}
+
+    class RecordingFigures(FakeFigures):
+        def find_figure(self, pathology, intervention, result_pmids=None, **kw):
+            seen["result_pmids"] = result_pmids
+            return self.figure
+
+    figure_for_method(store, extractor, RecordingFigures(FIGURE), pairs,
+                      "achilles", "Eccentric loading")
+    assert seen["result_pmids"] == {"26893309"}
+
+
 def test_an_unknown_method_name_yields_no_figure(store):
     pairs = [(article("1"), "Randomized Controlled Trial")]
     assert figure_for_method(store, FakeExtractor({"1": [rec("1")]}), FakeFigures(FIGURE),
