@@ -51,7 +51,14 @@ def build_app():
         email=os.environ.get("PT_EVIDENCE_EMAIL", "motyvarsano@gmail.com"),
     )
     summarizer = build_summarizer(store)
-    return create_app(store=store, pubmed=pubmed, summarizer=summarizer)
+    extractor = build_extractor(store)
+    return create_app(
+        store=store,
+        pubmed=pubmed,
+        summarizer=summarizer,
+        extractor=extractor,
+        figure_source=OpenIFigureSource(),
+    )
 
 
 app = build_app()
