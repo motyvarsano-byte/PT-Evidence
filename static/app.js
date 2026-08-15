@@ -392,8 +392,10 @@ function clearSearch() {
   input.focus();
   state.search.q = "";
   state.search.searched = false;
+  state.search.protocolQ = "";
   $("#search-count").textContent = "";
   $("#search-list").innerHTML = "";
+  $("#protocol-panel").innerHTML = "";
   $("#search-notice").innerHTML = INITIAL_SEARCH_NOTICE;
 }
 
