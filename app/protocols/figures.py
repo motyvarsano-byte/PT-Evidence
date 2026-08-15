@@ -255,8 +255,9 @@ class OpenIFigureSource:
     def find_figure(
         self, pathology: str, intervention: str, result_pmids: set[str] | None = None
     ) -> Figure | None:
-        query = f"{intervention} {pathology}".strip()
-        items = self.search(query)
+        """The best qualifying figure, or None when the service answered and
+        nothing qualified. Raises FigureLookupError when it did not answer."""
+        items = self.search(f"{intervention} {pathology}".strip())
         if not items:
             return None
         return select_figure(items, result_pmids, license_for=self.license_for)
