@@ -168,6 +168,20 @@ def test_a_cached_absence_of_a_figure_is_not_looked_up_again(store):
     assert len(figures.calls) == 1
 
 
+def test_a_failed_lookup_is_not_remembered_as_no_figure_existing(store):
+    """Regression: Open-i rate-limits in bursts. Caching an outage as "no
+    qualifying figure" would hide a real illustration for a month."""
+    pairs = [(article("1"), "Randomized Controlled Trial")]
+    extractor = FakeExtractor({"1": [rec("1")]})
+    broken = FakeFigures(boom=True)
+    build_panel(store, extractor, broken, pairs, "achilles")
+    assert store.get_figure(figure_cache_key("achilles", "Eccentric loading")) is None
+
+    working = FakeFigures(FIGURE)
+    panel = build_panel(store, extractor, working, pairs, "achilles")
+    assert panel["methods"][0]["figure"]["pmcid"] == "4981065"
+
+
 def test_an_image_service_outage_never_removes_the_evidence(store):
     pairs = [(article("1"), "Randomized Controlled Trial")]
     panel = build_panel(store, FakeExtractor({"1": [rec("1")]}), FakeFigures(boom=True),
