@@ -46,6 +46,37 @@ def _rank_of(evidence_class: str) -> int:
     return EVIDENCE_RANK.get(evidence_class, 99)
 
 
+def select_studies(
+    pairs: list[tuple[Article, str]],
+    limit: int = MAX_STUDIES,
+    min_trials: int = MIN_TRIALS,
+) -> list[tuple[Article, str]]:
+    """Which studies to read protocols from.
+
+    Follows the pipeline's ranking, but reserves slots for trials so the
+    panel is not built entirely from reviews that state no protocol. Nothing
+    outside the validated result set can enter here."""
+    usable = [(a, ec) for a, ec in pairs if a.abstract.strip()]
+    order = {a.pmid: i for i, (a, _) in enumerate(usable)}
+
+    chosen: list[tuple[Article, str]] = []
+    seen: set[str] = set()
+    for pair in (p for p in usable if p[1] in TRIAL_CLASSES):
+        if len(chosen) >= min_trials:
+            break
+        chosen.append(pair)
+        seen.add(pair[0].pmid)
+    for pair in usable:
+        if len(chosen) >= limit:
+            break
+        if pair[0].pmid not in seen:
+            chosen.append(pair)
+            seen.add(pair[0].pmid)
+
+    chosen.sort(key=lambda p: order[p[0].pmid])
+    return chosen[:limit]
+
+
 def _extract_all(extractor, pairs: list[tuple[Article, str]]) -> tuple[list, set[str]]:
     """One grounded extraction per study, in parallel. Statuses are collected
     so the UI can tell "no treatments reported" apart from "AI unavailable"."""
