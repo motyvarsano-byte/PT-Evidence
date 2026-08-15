@@ -60,10 +60,16 @@ grounding.py   — DETERMINISTIC verification, no LLM:
 cluster.py     — normalize intervention names, merge by curated synonym
                  map then token-set similarity ≥ 0.6
    ↓
+/api/protocol  → UI panel   (~5s)
+
+then, per method, on its own request:
 figures.py     — Open-i (NLM) → PMC figure candidates, scored & filtered
    ↓
-/api/protocol  → UI panel
+/api/protocol/figure → the card fills in, or stays without a picture
 ```
+
+Figures sit behind a second request because Open-i is the least reliable
+dependency in the app; see §9.
 
 ### 3.1 Why per-study extraction, not cross-study synthesis
 
