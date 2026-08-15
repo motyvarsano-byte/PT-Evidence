@@ -38,6 +38,18 @@ CREATE TABLE IF NOT EXISTS summaries (
     data TEXT NOT NULL,
     created_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS protocols (
+    pmid TEXT PRIMARY KEY,
+    cache_key TEXT NOT NULL,
+    model TEXT NOT NULL,
+    data TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS figures (
+    cache_key TEXT PRIMARY KEY,
+    data TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS search_cache (
     query_key TEXT PRIMARY KEY,
     pmids TEXT NOT NULL,
