@@ -109,16 +109,45 @@ def _has_any(caption: str, terms) -> bool:
     return any(term in lowered for term in terms)
 
 
-def score_item(raw: dict, result_pmids: set[str] | None = None) -> int | None:
+def topic_terms(names: list[str], pathology: str) -> set[str]:
+    """Words that a figure about *this* method must actually mention.
+
+    Built from the wording the studies themselves used plus the pathology, so
+    "extracorporeal shockwave therapy" contributes 'extracorporeal' and
+    'shockwave' — generic scaffolding like 'therapy' or 'programme' would
+    match anything and is dropped."""
+    terms = set()
+    for text in list(names) + [pathology]:
+        for token in normalize(text).split():
+            if len(token) >= 4 and token not in _GENERIC_TOKENS:
+                terms.add(token)
+    return terms
+
+
+def score_item(
+    raw: dict,
+    result_pmids: set[str] | None = None,
+    required_terms: set[str] | None = None,
+) -> int | None:
     """Rank one Open-i result, or None when it must not be shown at all.
 
-    Two hard gates come before any ranking: a usable image, and a caption
-    that reads like a treatment illustration rather than a results figure."""
+    Three hard gates come before any ranking: a usable image, a caption that
+    reads like a treatment illustration rather than a results figure, and —
+    when the caller supplies topic terms — evidence that the figure is about
+    this method at all. Without that third gate a text search for
+    "corticosteroid injection achilles tendinopathy" happily returns a
+    bridging-exercise photograph, which is a picture of the wrong treatment.
+    """
     caption = clean_caption((raw.get("image") or {}).get("caption"))
     if not raw.get("imgLarge") or not caption:
         return None
     if _has_any(caption, _VETO_TERMS):
         return None
+
+    if required_terms:
+        haystack = f"{caption} {raw.get('title') or ''}"
+        if not _has_any(haystack, required_terms):
+            return None
 
     steps = has_step_markers(caption)
     vocab = _has_any(caption, _TREATMENT_TERMS)
