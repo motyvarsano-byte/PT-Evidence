@@ -239,30 +239,14 @@ def build_panel(
                 return _empty(query, len(usable), blocked)
         return _empty(query, len(usable), "no_treatments")
 
-    methods = cluster_records(records)
-    methods.sort(
-        key=lambda m: (
-            # "They exercised, but the abstract does not say how" is real
-            # evidence but not an actionable method — it goes last whatever
-            # its studies' rank.
-            m.name == GENERIC_EXERCISE,
-            min(_rank_of(articles[r.pmid][1]) for r in m.records),
-            -len(m.records),
-            m.name,
-        )
-    )
-    methods = methods[:MAX_METHODS]
-
-    if figure_source is not None:
-        result_pmids = set(articles)
-        used_pmcids: set[str] = set()
-        for method in methods[:MAX_FIGURE_LOOKUPS]:
-            _attach_figure(store, figure_source, query, method, result_pmids, used_pmcids)
+    methods, articles, _, usable = _methods_for(store, extractor, pairs)
 
     return {
         "query": query,
         "status": "ok",
         "studies_considered": len(usable),
+        # Figures are fetched per method by the client; see figure_for_method.
+        "figure_methods": [m.name for m in methods[:MAX_FIGURE_LOOKUPS]],
         "methods": [_serialize(m, articles) for m in methods],
     }
 
