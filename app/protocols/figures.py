@@ -81,6 +81,16 @@ _VETO_TERMS = (
     "magnetic resonance", "ct scan", "computed tomography", "ultrasonograph",
     "ultrasound image", "sonograph", "study selection", "search strategy",
     "recruitment", "enrolment", "enrollment", "meta-analysis", "funnel",
+    # A forest plot does not have to call itself one. Caught in the browser
+    # on 2026-08-15: "Standardised mean differences for outcomes of pain &
+    # function following intervention with exercise modalities" sailed past
+    # every term above and was shown as an illustration of eccentric
+    # loading. Statistical vocabulary in a caption means the figure reports
+    # results, whatever it is named.
+    "mean difference", "confidence interval", "95% ci", "odds ratio",
+    "risk ratio", "hazard ratio", "effect size", "pooled", "heterogeneity",
+    "subgroup analysis", "sensitivity analysis", "sucra", "network meta",
+    "p value", "p-value", "regression", "correlation", "roc analysis",
 )
 
 class FigureLookupError(RuntimeError):
