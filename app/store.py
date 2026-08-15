@@ -215,6 +215,59 @@ class Store:
             ).fetchone()
         return json.loads(row[0]) if row else None
 
+    # ------------------------------------------------------------- protocols
+
+    def save_protocol(self, pmid: str, cache_key: str, model: str, data: list) -> None:
+        """Cache the *verified* treatment records for one study, so the
+        grounding check is paid for once per (abstract, prompt, model)."""
+        now = datetime.now().isoformat(timespec="seconds")
+        with self._lock:
+            self._conn.execute(
+                "INSERT OR REPLACE INTO protocols (pmid, cache_key, model, data, created_at)"
+                " VALUES (?, ?, ?, ?, ?)",
+                (pmid, cache_key, model, json.dumps(data), now),
+            )
+            self._conn.commit()
+
+    def get_protocol(self, pmid: str, cache_key: str) -> list | None:
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT data FROM protocols WHERE pmid = ? AND cache_key = ?",
+                (pmid, cache_key),
+            ).fetchone()
+        return json.loads(row[0]) if row else None
+
+    # ------------------------------------------------------------- figures
+
+    def save_figure(self, cache_key: str, data: dict | None) -> None:
+        """A `None` result is cached too: "no qualifying figure exists for
+        this method" is an answer, and re-asking Open-i on every page load
+        would be both slow and rude to NLM."""
+        now = datetime.now().isoformat(timespec="seconds")
+        with self._lock:
+            self._conn.execute(
+                "INSERT OR REPLACE INTO figures (cache_key, data, created_at)"
+                " VALUES (?, ?, ?)",
+                (cache_key, json.dumps(data), now),
+            )
+            self._conn.commit()
+
+    def get_figure(
+        self, cache_key: str, max_age_hours: float = 24 * 30, now: datetime | None = None
+    ) -> tuple[dict | None] | None:
+        """Returns `None` when nothing is cached, or a 1-tuple wrapping the
+        cached value (which may itself be `None`)."""
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT data, created_at FROM figures WHERE cache_key = ?", (cache_key,)
+            ).fetchone()
+        if row is None:
+            return None
+        created = datetime.fromisoformat(row[1])
+        if (now or datetime.now()) - created > timedelta(hours=max_age_hours):
+            return None
+        return (json.loads(row[0]),)
+
     # ------------------------------------------------------------- search cache
 
     def save_search(self, query_key: str, pmids: list[str], now: datetime | None = None) -> None:
