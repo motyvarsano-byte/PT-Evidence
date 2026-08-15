@@ -159,7 +159,7 @@ that Rule F later disqualifies cannot survive in the treatment panel.
 ```jsonc
 {
   "query": "achilles tendinopathy",
-  "status": "ok",              // ok | no_api_key | rate_limited | no_evidence
+  "status": "ok",              // ok | no_treatments | no_api_key | rate_limited | error
   "studies_considered": 10,
   "methods": [{
     "name": "Eccentric loading",
