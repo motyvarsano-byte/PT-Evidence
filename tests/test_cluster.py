@@ -91,3 +91,26 @@ def test_the_same_study_is_never_counted_twice_in_one_method():
 
 def test_empty_input_yields_no_methods():
     assert cluster_records([]) == []
+
+
+# --------------------------------------------------------- generic bucket
+
+
+def test_unspecified_exercise_wording_collapses_into_one_honest_bucket():
+    """Regression: a live Achilles panel produced 'Exercise programme',
+    'Exercise therapy' and 'Daily physiotherapy' as three separate
+    single-study headings that implied three distinct treatments."""
+    methods = cluster_records([
+        rec("exercise therapy", "1"),
+        rec("exercise programme", "2"),
+        rec("daily physiotherapy", "3"),
+    ])
+    assert len(methods) == 1
+    assert methods[0].name == GENERIC_EXERCISE
+    assert len(methods[0].records) == 3
+
+
+def test_a_named_technique_never_falls_into_the_generic_bucket():
+    for name in ["eccentric exercise", "aquatic exercise therapy",
+                 "pelvic floor muscle training", "isometric exercise programme"]:
+        assert canonical_name(name) != GENERIC_EXERCISE, name
