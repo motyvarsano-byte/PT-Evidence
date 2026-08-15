@@ -442,10 +442,16 @@ const CLASS_ABBREV = {
   "Other Study": "Study",
 };
 
+/* "Study" pluralises to "Studies", not "Studys". */
+function plural(word, n) {
+  if (n === 1) return word;
+  return word.endsWith("y") ? `${word.slice(0, -1)}ies` : `${word}s`;
+}
+
 function mixSummary(mix) {
   return Object.entries(mix)
     .sort((a, b) => (EVIDENCE_RANK[a[0]] || 9) - (EVIDENCE_RANK[b[0]] || 9))
-    .map(([cls, n]) => `${n} ${esc(CLASS_ABBREV[cls] || cls)}${n > 1 ? "s" : ""}`)
+    .map(([cls, n]) => `${n} ${esc(plural(CLASS_ABBREV[cls] || cls, n))}`)
     .join(" · ");
 }
 
