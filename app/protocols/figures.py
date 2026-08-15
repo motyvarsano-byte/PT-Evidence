@@ -297,11 +297,22 @@ class OpenIFigureSource:
         return match.group(1) if match else None
 
     def find_figure(
-        self, pathology: str, intervention: str, result_pmids: set[str] | None = None
+        self,
+        pathology: str,
+        intervention: str,
+        result_pmids: set[str] | None = None,
+        source_names: list[str] | None = None,
+        exclude_pmcids: set[str] | None = None,
     ) -> Figure | None:
         """The best qualifying figure, or None when the service answered and
         nothing qualified. Raises FigureLookupError when it did not answer."""
         items = self.search(f"{intervention} {pathology}".strip())
         if not items:
             return None
-        return select_figure(items, result_pmids, license_for=self.license_for)
+        return select_figure(
+            items,
+            result_pmids,
+            license_for=self.license_for,
+            required_terms=topic_terms(source_names or [intervention], pathology),
+            exclude_pmcids=exclude_pmcids,
+        )
