@@ -129,6 +129,8 @@ def _attach_figure(store: Store, figure_source, pathology: str, method,
         method.figure = None
         return
     method.figure = figure
+    if figure:
+        used_pmcids.add(figure.pmcid)
     store.save_figure(key, asdict(figure) if figure else None)
 
 
