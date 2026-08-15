@@ -109,18 +109,26 @@ Probed live on 2026-08-15:
 | Step-marked captions are rare (~13% of a naive sample) | Fetch 30 candidates and rank for step markers rather than taking the top hit |
 | Open-i rate-limits rapid sequential calls (timeouts, RemoteDisconnected) | Throttle + bounded retry; failure degrades to "no figure", never to an error |
 
-**Scoring** (highest wins; below threshold → no figure shown):
+**Hard gates first** — a candidate failing any of these is discarded outright,
+never ranked. A forest plot displayed under the heading "step-by-step" would
+be a worse failure than showing nothing:
+
+| Gate | Rejects |
+|---|---|
+| Usable image and non-empty caption | items Open-i returns without a render |
+| Caption is not a results/methods artefact | forest plot, CONSORT, PRISMA, boxplot, Kaplan-Meier, micrograph, radiograph, MRI — **and** statistical vocabulary: mean difference, confidence interval, odds ratio, pooled, heterogeneity, SUCRA (§9) |
+| Caption or article title names this treatment | figures of a *different* treatment; the pathology deliberately does not count (§9) |
+| Caption has step markers or treatment vocabulary | figures that are about the topic but show no treatment |
+| Not already used by a higher-ranked method | the same picture under two headings |
+
+**Ranking**, among candidates that survive every gate:
 
 | Signal | Score |
 |---|---|
 | `pmid` is one of the studies shown in this panel | +100 |
 | Caption has step/panel markers (`Step 1`, `(A)`, `Position 2`, `Phase 3`) | +50 |
-| Caption has exercise vocabulary (exercise, protocol, position, technique, training, stretch, posture) | +20 |
-| PMC OA declares an open license | +10 |
-| Caption is a results/methods artefact (forest plot, CONSORT, flow chart, boxplot, histogram, Kaplan-Meier, micrograph, radiograph, MRI scan) | **−1000** |
-
-A forest plot displayed under the heading "step-by-step" would be a worse
-failure than showing nothing, hence the veto weight.
+| Caption has treatment vocabulary | +20 |
+| PMC OA declares an open license (checked for the top 2 only) | +10 |
 
 ## 4. Modules
 
