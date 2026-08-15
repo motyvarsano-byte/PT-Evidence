@@ -41,7 +41,14 @@ OA_SERVICE = "https://www.ncbi.nlm.nih.gov/pmc/utils/oa/oa.fcgi"
 CANDIDATE_COUNT = 30
 # License lookups cost a request each, so only the strongest candidates are
 # checked; the bonus only ever breaks ties between figures already qualified.
-LICENSE_LOOKUPS = 4
+LICENSE_LOOKUPS = 2
+
+# Measured on 2026-08-15: when Open-i is rate-limiting, a lookup at the
+# original 25s/3-attempt settings took 79.8s to fail, and four of those ran
+# the whole panel out to 323s — for pictures, while the evidence itself was
+# ready in 5.6s. Fail fast instead; the panel no longer waits for figures.
+DEFAULT_TIMEOUT = 12
+DEFAULT_RETRIES = 1
 
 _TAG_RE = re.compile(r"<[^>]+>")
 _WS_RE = re.compile(r"\s+")
