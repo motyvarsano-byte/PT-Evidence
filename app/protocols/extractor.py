@@ -255,6 +255,7 @@ class ProtocolExtractor:
                 response_schema=EXTRACTION_SCHEMA,
                 temperature=0.0,
                 max_output_tokens=4096,
+                http_options=types.HttpOptions(timeout=REQUEST_TIMEOUT_MS),
                 # Copying spans verbatim at temperature 0 needs no reasoning,
                 # and reasoning tokens are billed against the output budget —
                 # spending them here truncates the JSON on long abstracts.
