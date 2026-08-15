@@ -11,7 +11,12 @@ from fastapi.testclient import TestClient
 from app.evidence.models import Article
 from app.main import create_app
 from app.protocols.models import NOT_REPORTED, Figure, InterventionRecord
-from app.protocols.service import build_panel, figure_cache_key, select_studies
+from app.protocols.service import (
+    build_panel,
+    figure_cache_key,
+    figure_for_method,
+    select_studies,
+)
 from app.store import Store
 from app.summarizer import Summarizer
 
