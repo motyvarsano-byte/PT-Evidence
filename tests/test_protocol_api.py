@@ -177,22 +177,46 @@ def test_an_empty_panel_says_why_it_is_empty(store):
 # ------------------------------------------------------------------ figures
 
 
-def test_a_figure_is_attached_and_cached_for_the_pathology_and_method(store):
+def test_the_panel_never_waits_for_a_figure(store):
+    """Figures are fetched per method on their own request. A measured 79.8s
+    Open-i failure must not be able to delay the evidence."""
     pairs = [(article("1"), "Randomized Controlled Trial")]
     figures = FakeFigures(FIGURE)
     panel = build_panel(store, FakeExtractor({"1": [rec("1")]}), figures, pairs, "achilles")
 
-    assert panel["methods"][0]["figure"]["pmcid"] == "4981065"
-    assert panel["methods"][0]["figure"]["has_steps"] is True
+    assert figures.calls == []
+    assert panel["figure_methods"] == ["Eccentric loading"]
+    assert panel["methods"][0]["figure"] is None
+
+
+def test_a_figure_is_fetched_and_cached_for_the_pathology_and_method(store):
+    pairs = [(article("1"), "Randomized Controlled Trial")]
+    figure = figure_for_method(store, FakeExtractor({"1": [rec("1")]}), FakeFigures(FIGURE),
+                               pairs, "achilles", "Eccentric loading")
+
+    assert figure["pmcid"] == "4981065"
+    assert figure["has_steps"] is True
     assert store.get_figure(figure_cache_key("achilles", "Eccentric loading")) is not None
+
+
+def test_fetching_a_figure_costs_no_further_model_calls(store):
+    """The methods are rebuilt from the protocol cache, so the second
+    request re-derives them without touching the model."""
+    pairs = [(article("1"), "Randomized Controlled Trial")]
+    extractor = FakeExtractor({"1": [rec("1")]})
+    build_panel(store, extractor, FakeFigures(FIGURE), pairs, "achilles")
+    before = list(extractor.seen)
+    figure_for_method(store, extractor, FakeFigures(FIGURE), pairs, "achilles",
+                      "Eccentric loading")
+    assert extractor.seen == before + ["1"], "extraction is cached inside the extractor"
 
 
 def test_a_cached_absence_of_a_figure_is_not_looked_up_again(store):
     pairs = [(article("1"), "Randomized Controlled Trial")]
     figures = FakeFigures(None)
     extractor = FakeExtractor({"1": [rec("1")]})
-    build_panel(store, extractor, figures, pairs, "achilles")
-    build_panel(store, extractor, figures, pairs, "achilles")
+    for _ in range(2):
+        figure_for_method(store, extractor, figures, pairs, "achilles", "Eccentric loading")
     assert len(figures.calls) == 1
 
 
@@ -201,22 +225,30 @@ def test_a_failed_lookup_is_not_remembered_as_no_figure_existing(store):
     qualifying figure" would hide a real illustration for a month."""
     pairs = [(article("1"), "Randomized Controlled Trial")]
     extractor = FakeExtractor({"1": [rec("1")]})
-    broken = FakeFigures(boom=True)
-    build_panel(store, extractor, broken, pairs, "achilles")
+    assert figure_for_method(store, extractor, FakeFigures(boom=True), pairs,
+                             "achilles", "Eccentric loading") is None
     assert store.get_figure(figure_cache_key("achilles", "Eccentric loading")) is None
 
-    working = FakeFigures(FIGURE)
-    panel = build_panel(store, extractor, working, pairs, "achilles")
-    assert panel["methods"][0]["figure"]["pmcid"] == "4981065"
+    recovered = figure_for_method(store, extractor, FakeFigures(FIGURE), pairs,
+                                  "achilles", "Eccentric loading")
+    assert recovered["pmcid"] == "4981065"
 
 
-def test_an_image_service_outage_never_removes_the_evidence(store):
+def test_an_unknown_method_name_yields_no_figure(store):
     pairs = [(article("1"), "Randomized Controlled Trial")]
-    panel = build_panel(store, FakeExtractor({"1": [rec("1")]}), FakeFigures(boom=True),
-                        pairs, "achilles")
-    assert panel["status"] == "ok"
-    assert panel["methods"][0]["study_count"] == 1
-    assert panel["methods"][0]["figure"] is None
+    assert figure_for_method(store, FakeExtractor({"1": [rec("1")]}), FakeFigures(FIGURE),
+                             pairs, "achilles", "Nonexistent method") is None
+
+
+def test_the_figure_endpoint_survives_an_image_service_outage(store):
+    art = article("1")
+    pubmed = FakePubMed(pages=[["1"]], articles=[art])
+    client = _client(store, FakeExtractor({"1": [rec("1")]}), figures=FakeFigures(boom=True),
+                     pubmed=pubmed)
+    response = client.get("/api/protocol/figure",
+                          params={"q": "achilles", "method": "Eccentric loading"})
+    assert response.status_code == 200
+    assert response.json() == {"figure": None}
 
 
 # ---------------------------------------------------------------------- API
