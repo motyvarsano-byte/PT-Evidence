@@ -93,6 +93,18 @@ _SYNONYMS: list[tuple[tuple[str, ...], str]] = [
     (("patient education",), "Education / advice"),
     (("education",), "Education / advice"),
     (("advice",), "Education / advice"),
+    # Catch-all, deliberately LAST so every specific method above wins first.
+    # Live run on 2026-08-15: an Achilles panel fragmented into "Exercise
+    # programme", "Exercise therapy" and "Daily physiotherapy" as three
+    # single-study headings that told the clinician nothing. One honest
+    # bucket beats three that pretend to be distinct treatments.
+    (("exercise therapy",), GENERIC_EXERCISE),
+    (("exercise programme",), GENERIC_EXERCISE),
+    (("exercise program",), GENERIC_EXERCISE),
+    (("physiotherapy",), GENERIC_EXERCISE),
+    (("physical therapy",), GENERIC_EXERCISE),
+    (("exercise",), GENERIC_EXERCISE),
+    (("rehabilitation",), GENERIC_EXERCISE),
 ]
 
 
