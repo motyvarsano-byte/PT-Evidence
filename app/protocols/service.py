@@ -256,5 +256,6 @@ def _empty(query: str, considered: int, status: str) -> dict:
         "query": query,
         "status": status,
         "studies_considered": considered,
+        "figure_methods": [],
         "methods": [],
     }
