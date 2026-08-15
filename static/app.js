@@ -59,7 +59,7 @@ const ICONS = {
 const state = {
   view: "feed",
   feed: { category: "", days: "", type: "", items: [], loaded: false },
-  search: { q: "", type: "", items: [], searched: false, windowText: "" },
+  search: { q: "", type: "", items: [], searched: false, windowText: "", protocolQ: "" },
   refreshing: false,
 };
 
