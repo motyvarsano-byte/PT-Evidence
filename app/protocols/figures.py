@@ -91,6 +91,9 @@ _VETO_TERMS = (
     "risk ratio", "hazard ratio", "effect size", "pooled", "heterogeneity",
     "subgroup analysis", "sensitivity analysis", "sucra", "network meta",
     "p value", "p-value", "regression", "correlation", "roc analysis",
+    # Administrative figures that mention a "protocol" and would otherwise
+    # score as treatment vocabulary.
+    "flow_", "funding", "ethics approval", "trial registration",
 )
 
 class FigureLookupError(RuntimeError):
