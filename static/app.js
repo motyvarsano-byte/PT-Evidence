@@ -572,6 +572,8 @@ function renderProtocol(data) {
     return;
   }
 
+  const awaits = new Set(data.figure_methods || []);
+
   el.innerHTML = `
   <section class="protocols">
     <div class="protocols-head">
