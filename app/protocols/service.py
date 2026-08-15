@@ -67,7 +67,11 @@ def _attach_figure(store: Store, figure_source, pathology: str, method,
     try:
         figure = figure_source.find_figure(pathology, method.name, result_pmids)
     except Exception:
-        figure = None  # never let a picture break the evidence panel
+        # The service did not answer. Show no figure, but do NOT record that
+        # as "no figure exists" — a rate-limited minute would otherwise hide
+        # a real illustration until the cache expired a month later.
+        method.figure = None
+        return
     method.figure = figure
     store.save_figure(key, asdict(figure) if figure else None)
 
