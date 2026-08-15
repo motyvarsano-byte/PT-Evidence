@@ -201,12 +201,17 @@ def select_figure(
     items: list[dict],
     result_pmids: set[str] | None = None,
     license_for=None,
+    required_terms: set[str] | None = None,
+    exclude_pmcids: set[str] | None = None,
 ) -> Figure | None:
     """Best qualifying figure, or None. Never returns a disqualified figure."""
     result_pmids = result_pmids or set()
+    exclude_pmcids = exclude_pmcids or set()
     scored = []
     for raw in items or []:
-        score = score_item(raw, result_pmids)
+        if str(raw.get("pmcid") or "") in exclude_pmcids:
+            continue
+        score = score_item(raw, result_pmids, required_terms)
         if score is not None:
             scored.append((score, raw))
     if not scored:
