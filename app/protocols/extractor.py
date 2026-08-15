@@ -222,7 +222,8 @@ class ProtocolExtractor:
 
     def _generate_with_retry(self, source_material: dict) -> tuple[dict | None, str]:
         failure = "error"
-        for attempt in range(len(self.retry_delays) + 1):
+        attempt = 0
+        while attempt <= len(self.retry_delays):
             # Capture what THIS attempt sent, not what the flag says now.
             # Studies are extracted in parallel, so several workers hit the
             # model's 400 for thinking_budget at once: the first flips the
@@ -236,6 +237,10 @@ class ProtocolExtractor:
                 pass
             except Exception as exc:
                 if _rejects_thinking_config(exc) and sent_thinking_config:
+                    # Not a failed attempt — the model simply will not accept
+                    # an explicit thinking budget. Discovering that must not
+                    # spend the retry budget the real transient failures need,
+                    # so this pass is not counted.
                     self._send_thinking_config = False
                     continue
                 if _is_rate_limited(exc):
@@ -244,6 +249,7 @@ class ProtocolExtractor:
                     return None, "error"
             if attempt < len(self.retry_delays):
                 time.sleep(self.retry_delays[attempt])
+            attempt += 1
         return None, failure
 
     def _generate(self, source_material: dict) -> dict:
