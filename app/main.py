@@ -57,7 +57,18 @@ def _add_basic_auth(app: FastAPI) -> None:
     username = os.environ.get("APP_USERNAME")
     password = os.environ.get("APP_PASSWORD")
     if not username or not password:
+        # Silence here would be the dangerous outcome: a hosted deploy that
+        # was meant to be password-protected but quietly went public, with
+        # every AI summary billed to the owner's key. Say so at startup.
+        if os.environ.get("RENDER") or os.environ.get("PORT"):
+            print(
+                "WARNING: PT Evidence is running WITHOUT a password. "
+                "Anyone with the URL can use it and consume your Gemini quota. "
+                "Set APP_USERNAME and APP_PASSWORD to require a login.",
+                flush=True,
+            )
         return
+    print(f"PT Evidence: password protection ON (user '{username}').", flush=True)
 
     challenge = Response(status_code=401, headers={"WWW-Authenticate": 'Basic realm="PT Evidence"'})
 
