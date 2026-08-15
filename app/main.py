@@ -184,6 +184,31 @@ def create_app(
             "items": [_serialize(a, ec, None, store, summarizer) for a, ec in pairs],
         }
 
+    @app.get("/api/protocol")
+    def protocol(q: str):
+        """Evidence-based treatment methods and exercises for a pathology.
+
+        Built from the same validated records `/api/search` returns — this
+        endpoint adds no new source of evidence, it only reads what those
+        studies reported. Every displayed value has passed the deterministic
+        grounding check in `protocols.grounding`."""
+        query = q.strip()
+        if not query:
+            raise HTTPException(status_code=400, detail="Search query is required.")
+        if extractor is None:
+            return {
+                "query": query, "status": "no_api_key",
+                "studies_considered": 0, "methods": [],
+            }
+        try:
+            result = run_search(pubmed, store, query, now=date.today())
+        except Exception as exc:
+            raise HTTPException(
+                status_code=502,
+                detail=f"PubMed retrieval failed — no results substituted. ({exc})",
+            )
+        return build_panel(store, extractor, figure_source, result.articles, query)
+
     @app.get("/api/article/{pmid}")
     def article_detail(pmid: str):
         record = store.get_article(pmid)
