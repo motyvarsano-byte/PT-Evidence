@@ -202,6 +202,77 @@ Unit (no network, no LLM):
 
 Live end-to-end against real PubMed + Open-i + Gemini before sign-off.
 
+## 9. What the live runs changed
+
+Everything below was found by running the feature against the real PubMed,
+Gemini and Open-i services, not by reasoning about it. Each has a regression
+test named after the failure.
+
+**Study selection — reviews state conclusions, not protocols.** The first
+live panel for "achilles tendinopathy" drew ten systematic reviews and
+returned *every single dosage as "not reported"*. Ranking by evidence
+hierarchy was selecting exactly the studies least likely to describe a
+protocol. `select_studies` now reserves 6 of 12 slots for trials. Twelve is
+the ceiling: the free Gemini tier allows 15 requests per minute.
+
+**A picture of the wrong treatment.** Open-i's text search answered
+"corticosteroid injection achilles tendinopathy" with a bridging-exercise
+photograph, and the panel showed it under the injection heading. Figures now
+have to name the treatment: `topic_terms` builds match terms from the wording
+the studies themselves used, and deliberately excludes the pathology —
+allowing "achilles" to satisfy the gate had put that same photograph under
+"Education / advice". Being about the right body part is not being about the
+right treatment. A method with no specific wording (the "protocol not
+specified" bucket) gets no figure at all, and no figure is reused twice in
+one panel.
+
+**A forest plot that never says "forest plot".** Caught only by looking at
+the rendered page: "Standardised mean differences for outcomes of pain &
+function following intervention with exercise modalities" passed every veto
+term and was displayed as an illustration of eccentric loading. The veto list
+now covers statistical vocabulary — mean difference, confidence interval,
+odds ratio, pooled, heterogeneity, SUCRA — because a caption that reports
+statistics is a results figure whatever it is named.
+
+**323s → 4.9s, by taking figures off the critical path.** Timings: extraction
+of 12 studies runs in **5.6s**; a single Open-i lookup was measured at
+**79.8s before failing**, and four of those ran the panel out to 323s — for
+pictures, while the evidence had been ready in five seconds. Figures moved to
+`GET /api/protocol/figure`, requested per method by the client after the
+evidence is on screen. `_methods_for` rebuilds the methods from the protocol
+cache, so that second request costs no model calls.
+
+**Two bugs the concurrency exposed.**
+- `gemini-3.5-flash-lite` rejects `thinking_budget` with 400. Reading the
+  shared flag *after* the call meant that when four workers hit the rejection
+  together, the first flipped the flag and the rest concluded they had never
+  sent it — turning a recoverable rejection into a permanent error for those
+  studies. Each attempt now records what it actually sent.
+- The SDK sets no request timeout. One call hung for 81.8s. Now 25s.
+
+**Never cache an outage as an absence.** Open-i rate-limits in bursts; three
+separate windows during development returned nothing but read timeouts.
+Caching those as "no qualifying figure exists" would have hidden real
+illustrations for a month. `FigureLookupError` separates "the service did not
+answer" from "the service answered and nothing qualified"; only the second is
+cached.
+
+### Known limits, accepted
+
+- **Open-i is unreliable.** Verified working (it selects PMC4981065's
+  three-panel eccentric heel-drop figure, score 70, over a forest plot), and
+  verified degrading correctly when it is not. Successful lookups are cached
+  for a month, so figures accumulate with use.
+- **Eccentric loading does not appear for the broad query "achilles
+  tendinopathy".** Its studies classify as "Other Study" (L6) and rank 13–19,
+  below the 12-study cut — the app's documented MeSH-lag behaviour, not this
+  feature's. The focused query "achilles tendinopathy eccentric exercise"
+  returns it backed by 8 studies with a full dose. Fixing this would mean
+  changing the evidence ranking, which is out of bounds.
+- **A number can be quoted from the right sentence in the wrong role.** The
+  verifier narrows this by requiring the number to sit in the quoted span,
+  but cannot close it. Every row links to its source.
+
 ## 8. Explicitly out of scope
 
 - Feed view (the request is about entering a pathology → Clinical Search).
