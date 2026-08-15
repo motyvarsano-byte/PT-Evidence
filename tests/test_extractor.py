@@ -185,6 +185,64 @@ def test_rate_limiting_is_reported_distinctly(store):
     assert result["status"] == "rate_limited"
 
 
+# ------------------------------------------------------------- concurrency
+
+
+def test_a_model_that_rejects_thinking_budget_is_handled_once_and_retried(store):
+    """The lite model answers 400 INVALID_ARGUMENT for thinking_budget. That
+    is recoverable: drop the setting and try again."""
+    class Rejecting(FakeClient):
+        def __init__(self):
+            super().__init__()
+            self.rejected = 0
+
+    client = Rejecting()
+    original = client.models.generate_content
+
+    def generate(**kwargs):
+        config = kwargs["config"]
+        if getattr(config, "thinking_config", None) is not None:
+            client.rejected += 1
+            raise RuntimeError("400 INVALID_ARGUMENT")
+        return original(**kwargs)
+
+    client.models.generate_content = generate
+    result = extractor(store, client).extract(article(), "RCT")
+
+    assert client.rejected == 1
+    assert result["status"] == "ok"
+    assert len(result["records"]) == 1
+
+
+def test_parallel_workers_all_recover_from_the_thinking_budget_rejection(store):
+    """Regression: the retry read the shared flag AFTER the call, so when
+    several studies were extracted at once the first worker flipped it and
+    every other worker concluded it had never sent the setting — turning a
+    recoverable rejection into a permanent error for those studies."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    class Rejecting(FakeClient):
+        pass
+
+    client = Rejecting()
+    original = client.models.generate_content
+
+    def generate(**kwargs):
+        if getattr(kwargs["config"], "thinking_config", None) is not None:
+            raise RuntimeError("400 INVALID_ARGUMENT")
+        return original(**kwargs)
+
+    client.models.generate_content = generate
+    ex = extractor(store, client)
+    articles = [article(str(i)) for i in range(4)]
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        results = list(pool.map(lambda a: ex.extract(a, "RCT"), articles))
+
+    assert [r["status"] for r in results] == ["ok"] * 4
+    assert all(len(r["records"]) == 1 for r in results)
+
+
 # ------------------------------------------------------------------- cache
 
 
