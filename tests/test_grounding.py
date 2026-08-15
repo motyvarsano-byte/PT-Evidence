@@ -126,6 +126,19 @@ def test_number_present_in_abstract_but_absent_from_the_quoted_spans_is_blanked(
     assert verified.dosage == NOT_REPORTED
 
 
+def test_effect_claim_needs_its_own_sentence_quoted():
+    """'18 points' is in the abstract, but a record that only quotes the dose
+    sentences has not shown its working for the result."""
+    dose_spans_only = record(
+        evidence_spans=["performing three sets of 15 repetitions twice daily"],
+        duration=NOT_REPORTED,
+    )
+    verified = verify_record(dose_spans_only, ABSTRACT)
+    assert verified.reported_effect == NOT_REPORTED
+    assert verified.dropped_fields == ["reported_effect"]
+    assert verified.dosage == "3 sets of 15 repetitions, twice daily"
+
+
 def test_number_free_text_needs_no_numeric_support():
     ok = record(dosage="progressive loading to tolerance")
     verified = verify_record(ok, ABSTRACT)
