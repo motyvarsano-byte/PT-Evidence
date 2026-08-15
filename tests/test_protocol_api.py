@@ -136,6 +136,31 @@ def test_studies_without_an_abstract_are_never_sent_for_extraction(store):
     assert extractor.seen == ["2"]
 
 
+def test_trials_get_reserved_slots_so_the_panel_is_not_all_reviews():
+    """Regression: ranking alone selected ten systematic reviews for
+    'achilles tendinopathy', and every dosage came back "not reported"
+    because reviews summarise conclusions rather than protocols."""
+    reviews = [(article(f"r{i}"), "Systematic Review / Meta-analysis") for i in range(12)]
+    trials = [(article(f"t{i}"), "Randomized Controlled Trial") for i in range(6)]
+
+    chosen = select_studies(reviews + trials, limit=10, min_trials=5)
+
+    assert len(chosen) == 10
+    assert sum(1 for _, ec in chosen if ec == "Randomized Controlled Trial") == 5
+
+
+def test_study_selection_keeps_the_pipelines_ranking_order():
+    pairs = [(article("a"), "Systematic Review / Meta-analysis"),
+             (article("b"), "Randomized Controlled Trial"),
+             (article("c"), "Systematic Review / Meta-analysis")]
+    assert [a.pmid for a, _ in select_studies(pairs, limit=3, min_trials=1)] == ["a", "b", "c"]
+
+
+def test_study_selection_does_not_invent_trials_that_are_not_there():
+    reviews = [(article(f"r{i}"), "Systematic Review / Meta-analysis") for i in range(3)]
+    assert len(select_studies(reviews, limit=10, min_trials=5)) == 3
+
+
 def test_an_empty_panel_says_why_it_is_empty(store):
     pairs = [(article("1"), "Randomized Controlled Trial")]
     assert build_panel(store, FakeExtractor(status="no_api_key"), None, pairs, "x")[
