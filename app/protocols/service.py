@@ -21,6 +21,16 @@ from .models import Figure, InterventionRecord
 # free Gemini tier stops being generous. Both limits point the same way.
 MAX_STUDIES = 10
 MAX_WORKERS = 4
+
+# Trials describe what was actually done to patients; reviews summarise
+# conclusions. Measured on 2026-08-15: an Achilles-tendinopathy panel built
+# from the top ten ranked studies drew only systematic reviews, and every
+# single dosage came back "not reported" — the ranking was selecting exactly
+# the studies least likely to state a protocol. Reserving slots for trials
+# fixes the input, without weakening any evidence rule: trials come from the
+# same validated result set and are still shown with their own rank.
+TRIAL_CLASSES = frozenset({"Randomized Controlled Trial", "Controlled Clinical Trial"})
+MIN_TRIALS = 5
 # Figures cost two network calls each (search + license), so only the
 # strongest methods get one.
 MAX_FIGURE_LOOKUPS = 4
