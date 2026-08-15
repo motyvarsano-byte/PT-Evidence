@@ -409,6 +409,174 @@ $("#search-type-chips").addEventListener("click", (event) => {
   if (state.search.searched) runSearch();
 });
 
+/* --------------------------------------------- treatment methods panel
+
+   Treatments the retrieved studies actually report, grouped by method. Every
+   value shown here has passed the server's deterministic grounding check
+   (app/protocols/grounding.py): the model had to quote the abstract, and any
+   number it could not support was blanked before it ever reached this file.
+   Figures are published PMC figures shown with their original captions —
+   nothing on this panel is generated imagery. */
+
+const NOT_REPORTED = "Not reported in available source information.";
+
+const CLASS_ABBREV = {
+  "Systematic Review / Meta-analysis": "SR",
+  "Clinical Practice Guideline": "Guideline",
+  "Randomized Controlled Trial": "RCT",
+  "Controlled Clinical Trial": "CCT",
+  "Cohort Study": "Cohort",
+  "Other Study": "Study",
+};
+
+function mixSummary(mix) {
+  return Object.entries(mix)
+    .sort((a, b) => (EVIDENCE_RANK[a[0]] || 9) - (EVIDENCE_RANK[b[0]] || 9))
+    .map(([cls, n]) => `${n} ${esc(CLASS_ABBREV[cls] || cls)}${n > 1 ? "s" : ""}`)
+    .join(" · ");
+}
+
+/* A blanked value reads the same whether the source was silent or the
+   grounding check rejected what the model said. Only the second case is
+   worth explaining, so only it gets the marker. */
+function valueHtml(value, wasDropped) {
+  if (value === NOT_REPORTED) {
+    const title = wasDropped
+      ? "Removed by the grounding check — the value was not supported by the quoted source text."
+      : "The source abstract does not report this.";
+    return `<span class="dose-none${wasDropped ? " was-dropped" : ""}" title="${esc(title)}">Not reported in source</span>`;
+  }
+  return esc(value);
+}
+
+function doseRowHtml(row) {
+  const dropped = new Set(row.dropped_fields || []);
+  const quote = (row.evidence_spans || [])
+    .map((span) => `<span class="quote-span">“${esc(span)}”</span>`)
+    .join("");
+
+  return `
+  <li class="dose-row" data-level="${EVIDENCE_RANK[row.evidence_class] || 6}">
+    <div class="dose-main">
+      <span class="dose-value">${valueHtml(row.dosage, dropped.has("dosage"))}</span>
+      <span class="dose-duration">${valueHtml(row.duration, dropped.has("duration"))}</span>
+    </div>
+    ${row.reported_effect !== NOT_REPORTED
+      ? `<p class="dose-effect">${esc(row.reported_effect)}</p>` : ""}
+    <div class="dose-source">
+      <span class="dose-badge">${esc(CLASS_ABBREV[row.evidence_class] || row.evidence_class)}</span>
+      <span class="dose-year">${esc(row.year || "")}</span>
+      <a href="${esc(row.url)}" target="_blank" rel="noopener">PMID ${esc(row.pmid)} ${ICONS.ext}</a>
+    </div>
+    ${quote ? `<details class="dose-quote"><summary>Quoted from the abstract</summary>${quote}</details>` : ""}
+  </li>`;
+}
+
+function figureHtml(figure) {
+  if (!figure) return "";
+  const origin = figure.from_result_set
+    ? "From one of the studies above"
+    : "From another PMC article on this topic";
+  // Never claim a license that was not verified against the PMC OA service.
+  const license = figure.license
+    ? esc(figure.license)
+    : '<span class="lic-unknown">No open license declared in PMC</span>';
+
+  return `
+  <figure class="method-figure">
+    <img src="${esc(figure.image_url)}" alt="Figure from PMC${esc(figure.pmcid)}" loading="lazy">
+    <figcaption>
+      ${figure.has_steps ? '<span class="steps-tag">Step-by-step</span>' : ""}
+      <p class="fig-caption">${esc(figure.caption)}</p>
+      <p class="fig-prov">
+        ${esc(origin)}<span class="sep">·</span>PMC${esc(figure.pmcid)}<span class="sep">·</span>${license}
+        <span class="sep">·</span><a href="${esc(figure.article_url)}" target="_blank" rel="noopener">Source article ${ICONS.ext}</a>
+      </p>
+    </figcaption>
+  </figure>`;
+}
+
+function methodHtml(method, index) {
+  const rank = method.top_rank || 6;
+  const open = index === 0;
+  return `
+  <article class="method" data-level="${rank}">
+    <button class="method-head" aria-expanded="${open}">
+      ${pyramidGlyph(Object.keys(method.evidence_mix).sort(
+        (a, b) => (EVIDENCE_RANK[a] || 9) - (EVIDENCE_RANK[b] || 9))[0])}
+      <span class="method-name">${esc(method.name)}</span>
+      <span class="method-support">${method.study_count} stud${method.study_count === 1 ? "y" : "ies"}
+        <span class="sep">·</span>${mixSummary(method.evidence_mix)}</span>
+      <svg class="icon chev" viewBox="0 0 24 24" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+    </button>
+    <div class="method-body"${open ? "" : " hidden"}>
+      <p class="dose-head">Protocol as reported by each study</p>
+      <ul class="dose-list">${method.rows.map(doseRowHtml).join("")}</ul>
+      ${figureHtml(method.figure)}
+    </div>
+  </article>`;
+}
+
+function renderProtocol(data) {
+  const el = $("#protocol-panel");
+
+  if (data.status === "no_api_key") { el.innerHTML = ""; return; }
+  if (data.status === "rate_limited") {
+    el.innerHTML = notice("warn",
+      "<strong>Treatment extraction hit the AI request quota.</strong> " +
+      "Re-run this search in a minute. The validated studies below are unaffected.");
+    return;
+  }
+  if (data.status !== "ok" || data.methods.length === 0) {
+    el.innerHTML = notice("info",
+      "<strong>No treatment protocols to show.</strong> The abstracts retrieved for this " +
+      "search do not describe a treatment or exercise programme in enough detail to report " +
+      "one without inventing it. The studies below are unaffected.");
+    return;
+  }
+
+  el.innerHTML = `
+  <section class="protocols">
+    <div class="protocols-head">
+      <h2>Treatment methods &amp; exercises</h2>
+      <p>Read from the abstracts of ${data.studies_considered} retrieved studies. Every dose is
+      quoted from one study and links to it — values the source did not support were removed,
+      not guessed.</p>
+    </div>
+    ${data.methods.map(methodHtml).join("")}
+    <p class="protocols-foot">${ICONS.shield}<span>Protocol details are extracted from validated
+    source abstracts and verified against them. Figures are published figures from PMC articles,
+    shown with their original captions — no image is generated. Verify the original publication
+    before clinical application.</span></p>
+  </section>`;
+
+  el.querySelectorAll(".method-head").forEach((head) =>
+    head.addEventListener("click", () => {
+      const open = head.getAttribute("aria-expanded") === "true";
+      head.setAttribute("aria-expanded", open ? "false" : "true");
+      head.nextElementSibling.hidden = open;
+    })
+  );
+}
+
+async function loadProtocol(q) {
+  const el = $("#protocol-panel");
+  el.innerHTML = `
+    <div class="protocols-loading">
+      <div class="spinner"></div>
+      <div><strong>Reading treatment protocols from the retrieved abstracts…</strong>
+      <span>Each study is read separately so no protocol can be attributed to the wrong source.</span></div>
+    </div>`;
+  try {
+    const data = await api(`/api/protocol?${new URLSearchParams({ q })}`);
+    if (state.search.q === q) renderProtocol(data);
+  } catch {
+    // The treatment panel is additive: if it fails, the validated study list
+    // stands on its own rather than the whole search reporting an error.
+    if (state.search.q === q) el.innerHTML = "";
+  }
+}
+
 /* ------------------------------------------------------------ detail */
 
 function provenanceHtml(article) {
