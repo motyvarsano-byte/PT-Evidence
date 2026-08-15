@@ -1,0 +1,219 @@
+"""Tests for the treatment-methods panel: orchestration and the API surface.
+
+What matters here is that the panel never overstates what the evidence says:
+one row per study, identifiers from the validated record, an explicit status
+when the panel is empty, and a picture failure that cannot take the evidence
+down with it.
+"""
+import pytest
+from fastapi.testclient import TestClient
+
+from app.evidence.models import Article
+from app.main import create_app
+from app.protocols.models import NOT_REPORTED, Figure, InterventionRecord
+from app.protocols.service import build_panel, figure_cache_key
+from app.store import Store
+from app.summarizer import Summarizer
+
+from tests.test_api import FakePubMed
+
+
+@pytest.fixture()
+def store(tmp_path):
+    s = Store(tmp_path / "protocol.db")
+    yield s
+    s.close()
+
+
+def article(pmid, types=("Randomized Controlled Trial",), abstract="An abstract.", year=2025):
+    return Article(
+        pmid=pmid,
+        title=f"Study {pmid}",
+        abstract=abstract,
+        journal="Test Journal",
+        year=year,
+        pub_date=f"{year}-06-01",
+        publication_types=list(types),
+    )
+
+
+class FakeExtractor:
+    """Returns pre-verified records; grounding itself is covered elsewhere."""
+
+    def __init__(self, by_pmid=None, status="ok"):
+        self.by_pmid = by_pmid or {}
+        self.status = status
+        self.seen = []
+
+    def extract(self, art, evidence_class):
+        self.seen.append(art.pmid)
+        return {"status": self.status, "records": self.by_pmid.get(art.pmid, [])}
+
+
+class FakeFigures:
+    def __init__(self, figure=None, boom=False):
+        self.figure = figure
+        self.boom = boom
+        self.calls = []
+
+    def find_figure(self, pathology, intervention, result_pmids=None):
+        self.calls.append((pathology, intervention))
+        if self.boom:
+            raise RuntimeError("Open-i unavailable")
+        return self.figure
+
+
+def rec(pmid, name="eccentric exercise", **kw):
+    base = dict(
+        pmid=pmid, name=name, evidence_spans=["quoted"],
+        dosage="3 sets of 15", duration="12 weeks",
+        reported_effect=NOT_REPORTED, population=NOT_REPORTED,
+    )
+    base.update(kw)
+    return InterventionRecord(**base)
+
+
+FIGURE = Figure(
+    pmcid="4981065",
+    image_url="https://openi.nlm.nih.gov/imgs/512/x.png",
+    caption="Step 1: heel raise; step 2: lower slowly.",
+    article_url="https://www.ncbi.nlm.nih.gov/pmc/articles/PMC4981065",
+    license="CC BY 4.0",
+    has_steps=True,
+)
+
+
+# ------------------------------------------------------------------ service
+
+
+def test_studies_reporting_the_same_treatment_form_one_method(store):
+    pairs = [(article("1"), "Randomized Controlled Trial"),
+             (article("2"), "Systematic Review / Meta-analysis")]
+    extractor = FakeExtractor({"1": [rec("1")], "2": [rec("2", "eccentric loading")]})
+
+    panel = build_panel(store, extractor, None, pairs, "achilles tendinopathy")
+
+    assert panel["status"] == "ok"
+    (method,) = panel["methods"]
+    assert method["name"] == "Eccentric loading"
+    assert method["study_count"] == 2
+    assert method["evidence_mix"] == {
+        "Randomized Controlled Trial": 1, "Systematic Review / Meta-analysis": 1,
+    }
+
+
+def test_every_row_carries_its_own_study_identifier_and_link(store):
+    pairs = [(article("1"), "Randomized Controlled Trial")]
+    panel = build_panel(store, FakeExtractor({"1": [rec("1")]}), None, pairs, "x")
+    (row,) = panel["methods"][0]["rows"]
+    assert row["pmid"] == "1"
+    assert row["url"] == "https://pubmed.ncbi.nlm.nih.gov/1/"
+    assert row["dosage"] == "3 sets of 15"
+
+
+def test_methods_are_ordered_by_the_strongest_evidence_behind_them(store):
+    pairs = [(article("1"), "Randomized Controlled Trial"),
+             (article("2"), "Systematic Review / Meta-analysis")]
+    extractor = FakeExtractor({"1": [rec("1", "dry needling")],
+                               "2": [rec("2", "manual therapy")]})
+    panel = build_panel(store, extractor, None, pairs, "x")
+    assert [m["name"] for m in panel["methods"]] == ["Manual therapy", "Dry needling"]
+
+
+def test_rows_within_a_method_lead_with_the_strongest_study(store):
+    pairs = [(article("1", year=2025), "Randomized Controlled Trial"),
+             (article("2", year=2021), "Systematic Review / Meta-analysis")]
+    extractor = FakeExtractor({"1": [rec("1")], "2": [rec("2")]})
+    panel = build_panel(store, extractor, None, pairs, "x")
+    assert [r["pmid"] for r in panel["methods"][0]["rows"]] == ["2", "1"]
+
+
+def test_studies_without_an_abstract_are_never_sent_for_extraction(store):
+    pairs = [(article("1", abstract="  "), "Randomized Controlled Trial"),
+             (article("2"), "Randomized Controlled Trial")]
+    extractor = FakeExtractor({"2": [rec("2")]})
+    build_panel(store, extractor, None, pairs, "x")
+    assert extractor.seen == ["2"]
+
+
+def test_an_empty_panel_says_why_it_is_empty(store):
+    pairs = [(article("1"), "Randomized Controlled Trial")]
+    assert build_panel(store, FakeExtractor(status="no_api_key"), None, pairs, "x")[
+        "status"] == "no_api_key"
+    assert build_panel(store, FakeExtractor(status="rate_limited"), None, pairs, "x")[
+        "status"] == "rate_limited"
+    assert build_panel(store, FakeExtractor(status="ok"), None, pairs, "x")[
+        "status"] == "no_treatments"
+
+
+# ------------------------------------------------------------------ figures
+
+
+def test_a_figure_is_attached_and_cached_for_the_pathology_and_method(store):
+    pairs = [(article("1"), "Randomized Controlled Trial")]
+    figures = FakeFigures(FIGURE)
+    panel = build_panel(store, FakeExtractor({"1": [rec("1")]}), figures, pairs, "achilles")
+
+    assert panel["methods"][0]["figure"]["pmcid"] == "4981065"
+    assert panel["methods"][0]["figure"]["has_steps"] is True
+    assert store.get_figure(figure_cache_key("achilles", "Eccentric loading")) is not None
+
+
+def test_a_cached_absence_of_a_figure_is_not_looked_up_again(store):
+    pairs = [(article("1"), "Randomized Controlled Trial")]
+    figures = FakeFigures(None)
+    extractor = FakeExtractor({"1": [rec("1")]})
+    build_panel(store, extractor, figures, pairs, "achilles")
+    build_panel(store, extractor, figures, pairs, "achilles")
+    assert len(figures.calls) == 1
+
+
+def test_an_image_service_outage_never_removes_the_evidence(store):
+    pairs = [(article("1"), "Randomized Controlled Trial")]
+    panel = build_panel(store, FakeExtractor({"1": [rec("1")]}), FakeFigures(boom=True),
+                        pairs, "achilles")
+    assert panel["status"] == "ok"
+    assert panel["methods"][0]["study_count"] == 1
+    assert panel["methods"][0]["figure"] is None
+
+
+# ---------------------------------------------------------------------- API
+
+
+def _client(store, extractor=None, figures=None, pubmed=None):
+    return TestClient(create_app(
+        store=store,
+        pubmed=pubmed or FakePubMed(),
+        summarizer=Summarizer(store, client=None),
+        extractor=extractor,
+        figure_source=figures,
+    ))
+
+
+def test_endpoint_returns_the_panel_for_a_pathology(store):
+    art = article("1")
+    pubmed = FakePubMed(pages=[["1"]], articles=[art])
+    client = _client(store, FakeExtractor({"1": [rec("1")]}), pubmed=pubmed)
+
+    body = client.get("/api/protocol", params={"q": "achilles tendinopathy"}).json()
+
+    assert body["status"] == "ok"
+    assert body["query"] == "achilles tendinopathy"
+    assert body["methods"][0]["name"] == "Eccentric loading"
+
+
+def test_endpoint_requires_a_query(store):
+    assert _client(store, FakeExtractor()).get("/api/protocol", params={"q": "  "}).status_code == 400
+
+
+def test_endpoint_reports_no_api_key_when_extraction_is_not_configured(store):
+    body = _client(store, extractor=None).get("/api/protocol", params={"q": "x"}).json()
+    assert body["status"] == "no_api_key"
+    assert body["methods"] == []
+
+
+def test_a_pubmed_outage_is_a_502_with_nothing_substituted(store):
+    client = _client(store, FakeExtractor(), pubmed=FakePubMed(fail=True))
+    response = client.get("/api/protocol", params={"q": "x"})
+    assert response.status_code == 502
+    assert "no results substituted" in response.json()["detail"]
