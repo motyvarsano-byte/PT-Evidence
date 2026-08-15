@@ -259,8 +259,8 @@ class OpenIFigureSource:
         self,
         session=None,
         min_interval: float = 1.2,
-        timeout: int = 25,
-        max_retries: int = 2,
+        timeout: int = DEFAULT_TIMEOUT,
+        max_retries: int = DEFAULT_RETRIES,
     ):
         self.session = session or requests.Session()
         self.min_interval = min_interval
