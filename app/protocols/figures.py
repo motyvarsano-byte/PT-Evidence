@@ -30,6 +30,7 @@ import urllib.parse
 
 import requests
 
+from .grounding import normalize
 from .models import Figure
 
 OPENI_BASE = "https://openi.nlm.nih.gov"
