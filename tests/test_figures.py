@@ -14,14 +14,16 @@ from app.protocols.figures import (
     has_step_markers,
     score_item,
     select_figure,
+    topic_terms,
 )
 
 
-def item(caption, pmcid="1", pmid="", img="/imgs/512/1/1/fig1.png"):
+def item(caption, pmcid="1", pmid="", img="/imgs/512/1/1/fig1.png", title=""):
     return {
         "pmcid": pmcid,
         "pmid": pmid,
         "imgLarge": img,
+        "title": title,
         "image": {"caption": caption},
     }
 
