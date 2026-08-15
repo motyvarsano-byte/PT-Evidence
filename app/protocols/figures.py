@@ -232,14 +232,15 @@ class OpenIFigureSource:
         raise RuntimeError(f"Open-i request failed: {last_exc}")
 
     def search(self, query: str, count: int = CANDIDATE_COUNT) -> list[dict]:
+        """Raises FigureLookupError if the service could not be queried."""
         url = (
             f"{OPENI_BASE}/api/search?query={urllib.parse.quote(query)}"
             f"&coll=pmc&m=1&n={count}"
         )
         try:
             return self._throttled_get(url).json().get("list", []) or []
-        except Exception:
-            return []
+        except Exception as exc:
+            raise FigureLookupError(str(exc)) from exc
 
     def license_for(self, pmcid: str) -> str | None:
         if not pmcid:
