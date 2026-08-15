@@ -1,7 +1,8 @@
 # Treatment Methods & Exercises panel — design
 
 **Date:** 2026-08-15
-**Status:** Approved (approach 1), ready for implementation
+**Status:** Implemented and verified live. §9 records what the live runs
+changed about this design — read it before trusting the sections above.
 **Feature:** When the user searches a pathology, the app additionally shows the
 evidence-based *treatment methods and exercises* for that pathology, each with
 reference links and, where a real source figure exists, a step-by-step visual.

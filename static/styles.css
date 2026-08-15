@@ -1395,3 +1395,8 @@ select:focus-visible, input:focus-visible, .detail-close:focus-visible,
   color: var(--faint);
   font-style: italic;
 }
+
+/* Rows whose abstract states the treatment but not its dose recede, so the
+   rows that do carry a protocol are what the eye lands on. */
+.dose-row.is-thin { padding: 8px 0; }
+.dose-row.is-thin .dose-none { font-size: 0.83rem; }
