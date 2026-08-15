@@ -19,7 +19,12 @@ from .models import Figure, InterventionRecord
 
 # Ten studies is roughly where a therapist stops reading and where the
 # free Gemini tier stops being generous. Both limits point the same way.
-MAX_STUDIES = 10
+# Twelve studies, not ten: at ten, reserving trial slots pushed the
+# systematic reviews out far enough that eccentric loading — the flagship
+# treatment for Achilles tendinopathy — vanished from the panel entirely.
+# Twelve also stays under the free Gemini tier's 15-requests-per-minute
+# ceiling for a cold search, and every study is cached afterwards.
+MAX_STUDIES = 12
 MAX_WORKERS = 4
 
 # Trials describe what was actually done to patients; reviews summarise
