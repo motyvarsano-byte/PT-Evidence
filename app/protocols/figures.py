@@ -75,6 +75,14 @@ _VETO_TERMS = (
     "recruitment", "enrolment", "enrollment", "meta-analysis", "funnel",
 )
 
+class FigureLookupError(RuntimeError):
+    """The service could not be reached or answered.
+
+    Distinct from "searched successfully, nothing qualified" — the caller
+    caches the second outcome for a month and must not cache the first, or a
+    single Open-i rate-limit would hide a figure until next month."""
+
+
 SCORE_IN_RESULT_SET = 100
 SCORE_HAS_STEPS = 50
 SCORE_TREATMENT_VOCAB = 20
