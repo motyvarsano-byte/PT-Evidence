@@ -1,0 +1,155 @@
+"""Assemble the treatment-methods panel from validated search results.
+
+Input is whatever the existing search pipeline already judged eligible — this
+module never retrieves or validates evidence itself, so it cannot widen the
+source policy. It only asks, of studies already on screen: what treatment did
+each one actually report, and is there a published figure showing it?
+"""
+from __future__ import annotations
+
+import hashlib
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import asdict
+
+from ..evidence.models import Article
+from ..evidence.validator import EVIDENCE_RANK
+from ..store import Store
+from .cluster import cluster_records
+from .models import Figure, InterventionRecord
+
+# Ten studies is roughly where a therapist stops reading and where the
+# free Gemini tier stops being generous. Both limits point the same way.
+MAX_STUDIES = 10
+MAX_WORKERS = 4
+# Figures cost two network calls each (search + license), so only the
+# strongest methods get one.
+MAX_FIGURE_LOOKUPS = 4
+MAX_METHODS = 8
+
+
+def figure_cache_key(pathology: str, method: str) -> str:
+    content = f"{pathology.strip().casefold()}|{method.strip().casefold()}"
+    return hashlib.sha256(content.encode()).hexdigest()
+
+
+def _rank_of(evidence_class: str) -> int:
+    return EVIDENCE_RANK.get(evidence_class, 99)
+
+
+def _extract_all(extractor, pairs: list[tuple[Article, str]]) -> tuple[list, set[str]]:
+    """One grounded extraction per study, in parallel. Statuses are collected
+    so the UI can tell "no treatments reported" apart from "AI unavailable"."""
+    records: list[InterventionRecord] = []
+    statuses: set[str] = set()
+    if not pairs:
+        return records, statuses
+
+    def run(pair):
+        article, evidence_class = pair
+        return extractor.extract(article, evidence_class)
+
+    with ThreadPoolExecutor(max_workers=MAX_WORKERS) as pool:
+        for result in pool.map(run, pairs):
+            statuses.add(result["status"])
+            records.extend(result["records"])
+    return records, statuses
+
+
+def _attach_figure(store: Store, figure_source, pathology: str, method,
+                   result_pmids: set[str]) -> None:
+    """Look up one figure, preferring the cache. A `None` outcome is cached
+    too — "no qualifying figure exists" is a real answer worth remembering."""
+    key = figure_cache_key(pathology, method.name)
+    cached = store.get_figure(key)
+    if cached is not None:
+        method.figure = Figure(**cached[0]) if cached[0] else None
+        return
+    try:
+        figure = figure_source.find_figure(pathology, method.name, result_pmids)
+    except Exception:
+        figure = None  # never let a picture break the evidence panel
+    method.figure = figure
+    store.save_figure(key, asdict(figure) if figure else None)
+
+
+def _serialize(method, articles: dict[str, tuple[Article, str]]) -> dict:
+    rows, mix = [], {}
+    for record in method.records:
+        article, evidence_class = articles[record.pmid]
+        mix[evidence_class] = mix.get(evidence_class, 0) + 1
+        rows.append({
+            "pmid": record.pmid,
+            "title": article.title,
+            "journal": article.journal or article.journal_iso,
+            "year": article.year,
+            "evidence_class": evidence_class,
+            "url": article.url,
+            "dosage": record.dosage,
+            "duration": record.duration,
+            "reported_effect": record.reported_effect,
+            "population": record.population,
+            "evidence_spans": record.evidence_spans,
+            "dropped_fields": record.dropped_fields,
+        })
+    rows.sort(key=lambda r: (_rank_of(r["evidence_class"]), -(r["year"] or 0)))
+    return {
+        "name": method.name,
+        "study_count": len(rows),
+        "evidence_mix": mix,
+        "top_rank": min((_rank_of(r["evidence_class"]) for r in rows), default=99),
+        "rows": rows,
+        "figure": asdict(method.figure) if method.figure else None,
+    }
+
+
+def build_panel(
+    store: Store,
+    extractor,
+    figure_source,
+    pairs: list[tuple[Article, str]],
+    query: str,
+) -> dict:
+    """Returns the /api/protocol payload. Never raises."""
+    usable = [(a, ec) for a, ec in pairs if a.abstract.strip()][:MAX_STUDIES]
+    articles = {a.pmid: (a, ec) for a, ec in usable}
+
+    records, statuses = _extract_all(extractor, usable)
+
+    if not records:
+        # Nothing to show — say *why*, so an outage never reads as
+        # "the evidence contains no treatments".
+        for blocked in ("no_api_key", "rate_limited", "error"):
+            if blocked in statuses:
+                return _empty(query, len(usable), blocked)
+        return _empty(query, len(usable), "no_treatments")
+
+    methods = cluster_records(records)
+    methods.sort(
+        key=lambda m: (
+            min(_rank_of(articles[r.pmid][1]) for r in m.records),
+            -len(m.records),
+            m.name,
+        )
+    )
+    methods = methods[:MAX_METHODS]
+
+    if figure_source is not None:
+        result_pmids = set(articles)
+        for method in methods[:MAX_FIGURE_LOOKUPS]:
+            _attach_figure(store, figure_source, query, method, result_pmids)
+
+    return {
+        "query": query,
+        "status": "ok",
+        "studies_considered": len(usable),
+        "methods": [_serialize(m, articles) for m in methods],
+    }
+
+
+def _empty(query: str, considered: int, status: str) -> dict:
+    return {
+        "query": query,
+        "status": status,
+        "studies_considered": considered,
+        "methods": [],
+    }
