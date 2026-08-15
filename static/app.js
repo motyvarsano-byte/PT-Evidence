@@ -474,12 +474,21 @@ function doseRowHtml(row) {
     .map((span) => `<span class="quote-span">“${esc(span)}”</span>`)
     .join("");
 
+  // A row with neither a dose nor a duration would otherwise be two
+  // identical "Not reported" chips side by side — noise that buries the rows
+  // that DO carry a protocol. Say it once, quietly, and move on.
+  const noProtocol = row.dosage === NOT_REPORTED && row.duration === NOT_REPORTED;
+  const main = noProtocol
+    ? `<span class="dose-none${dropped.size ? " was-dropped" : ""}" title="${esc(
+        dropped.size
+          ? "Removed by the grounding check — the value was not supported by the quoted source text."
+          : "This abstract states the treatment but not how it was dosed.")}">No protocol detail in this abstract</span>`
+    : `<span class="dose-value">${valueHtml(row.dosage, dropped.has("dosage"))}</span>
+       <span class="dose-duration">${valueHtml(row.duration, dropped.has("duration"))}</span>`;
+
   return `
-  <li class="dose-row" data-level="${EVIDENCE_RANK[row.evidence_class] || 6}">
-    <div class="dose-main">
-      <span class="dose-value">${valueHtml(row.dosage, dropped.has("dosage"))}</span>
-      <span class="dose-duration">${valueHtml(row.duration, dropped.has("duration"))}</span>
-    </div>
+  <li class="dose-row${noProtocol ? " is-thin" : ""}" data-level="${EVIDENCE_RANK[row.evidence_class] || 6}">
+    <div class="dose-main">${main}</div>
     ${row.reported_effect !== NOT_REPORTED
       ? `<p class="dose-effect">${esc(row.reported_effect)}</p>` : ""}
     <div class="dose-source">
