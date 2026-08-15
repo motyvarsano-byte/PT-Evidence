@@ -124,6 +124,22 @@ def test_select_returns_the_best_qualifying_figure():
     assert figure.article_url.endswith("PMC3")
 
 
+def test_a_service_failure_is_raised_not_reported_as_no_figure():
+    """The caller caches "nothing qualified" for a month, so the two
+    outcomes must be distinguishable."""
+    import pytest
+
+    from app.protocols.figures import FigureLookupError, OpenIFigureSource
+
+    class DeadSession:
+        def get(self, url, timeout=None):
+            raise OSError("connection reset")
+
+    source = OpenIFigureSource(session=DeadSession(), min_interval=0, max_retries=0)
+    with pytest.raises(FigureLookupError):
+        source.find_figure("achilles tendinopathy", "eccentric loading")
+
+
 def test_select_returns_nothing_rather_than_a_bad_figure():
     assert select_figure([item(FOREST_CAP, "1")], result_pmids=set()) is None
     assert select_figure([], result_pmids=set()) is None
