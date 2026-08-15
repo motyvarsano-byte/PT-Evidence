@@ -138,6 +138,12 @@ class Store:
             self._conn.execute(
                 f"DELETE FROM summaries WHERE pmid IN ({placeholders})", pmids
             )
+            # A study Rule F has just disqualified must not survive as a
+            # treatment row either — the panel makes stronger-sounding
+            # claims than the card it came from.
+            self._conn.execute(
+                f"DELETE FROM protocols WHERE pmid IN ({placeholders})", pmids
+            )
             self._conn.commit()
 
     # ------------------------------------------------------------- feed
