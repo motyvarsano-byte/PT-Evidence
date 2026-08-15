@@ -345,6 +345,8 @@ async function runSearch() {
       `${data.count} qualifying stud${data.count === 1 ? "y" : "ies"} · window ${data.window_start} → ${data.window_end}`;
     if (data.items.length === 0) {
       list.innerHTML = "";
+      $("#protocol-panel").innerHTML = "";
+      state.search.protocolQ = "";
       noticeEl.innerHTML = `
         <div class="empty-state">
           <div class="empty-icon">${ICONS.funnel}</div>
