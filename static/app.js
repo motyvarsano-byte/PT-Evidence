@@ -354,8 +354,17 @@ async function runSearch() {
       return;
     }
     renderList(list, data.items, { showCategory: false });
+
+    // The treatment panel describes the pathology, not the study-type chip,
+    // so switching filters re-ranks the list without re-reading protocols.
+    if (state.search.protocolQ !== q) {
+      state.search.protocolQ = q;
+      loadProtocol(q);
+    }
   } catch (err) {
     list.innerHTML = "";
+    $("#protocol-panel").innerHTML = "";
+    state.search.protocolQ = "";
     noticeEl.innerHTML = notice(
       "error",
       `<strong>PubMed retrieval failed.</strong> ${esc(err.message)} No fallback web results are shown.`
