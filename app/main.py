@@ -18,6 +18,7 @@ from fastapi.staticfiles import StaticFiles
 
 from .evidence.models import Article
 from .pipeline import CATEGORIES, refresh_feed, revalidate_cached_articles, run_search
+from .protocols.service import build_panel
 from .store import Store
 from .summarizer import Summarizer, summary_cache_key
 
