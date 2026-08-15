@@ -226,20 +226,15 @@ def build_panel(
     query: str,
 ) -> dict:
     """Returns the /api/protocol payload. Never raises."""
-    usable = select_studies(pairs)
-    articles = {a.pmid: (a, ec) for a, ec in usable}
+    methods, articles, statuses, usable = _methods_for(store, extractor, pairs)
 
-    records, statuses = _extract_all(extractor, usable)
-
-    if not records:
+    if not methods:
         # Nothing to show — say *why*, so an outage never reads as
         # "the evidence contains no treatments".
         for blocked in ("no_api_key", "rate_limited", "error"):
             if blocked in statuses:
                 return _empty(query, len(usable), blocked)
         return _empty(query, len(usable), "no_treatments")
-
-    methods, articles, _, usable = _methods_for(store, extractor, pairs)
 
     return {
         "query": query,

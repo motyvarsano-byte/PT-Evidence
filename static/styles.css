@@ -1388,3 +1388,10 @@ select:focus-visible, input:focus-visible, .detail-close:focus-visible,
   .dose-source { flex-wrap: wrap; }
   .dose-source a { margin-left: 0; width: 100%; }
 }
+
+.figure-pending {
+  margin: 14px 0 0;
+  font-size: 0.78rem;
+  color: var(--faint);
+  font-style: italic;
+}
