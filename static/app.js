@@ -596,6 +596,8 @@ function renderProtocol(data) {
       head.nextElementSibling.hidden = open;
     })
   );
+
+  if (awaits.size) loadFigures(data.query, data.figure_methods);
 }
 
 async function loadProtocol(q) {
