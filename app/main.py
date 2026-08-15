@@ -209,6 +209,28 @@ def create_app(
             )
         return build_panel(store, extractor, figure_source, result.articles, query)
 
+    @app.get("/api/protocol/figure")
+    def protocol_figure(q: str, method: str):
+        """One treatment method's source figure, on its own request.
+
+        Open-i is the least reliable dependency here — a single lookup was
+        measured taking 79.8s before failing — so a picture must never delay
+        or break the evidence panel it belongs to."""
+        query = q.strip()
+        if not query or not method.strip():
+            raise HTTPException(status_code=400, detail="Query and method are required.")
+        if extractor is None or figure_source is None:
+            return {"figure": None}
+        try:
+            result = run_search(pubmed, store, query, now=date.today())
+        except Exception:
+            return {"figure": None}
+        return {
+            "figure": figure_for_method(
+                store, extractor, figure_source, result.articles, query, method.strip()
+            )
+        }
+
     @app.get("/api/article/{pmid}")
     def article_detail(pmid: str):
         record = store.get_article(pmid)
