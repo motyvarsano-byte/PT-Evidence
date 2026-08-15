@@ -219,24 +219,32 @@ def test_parallel_workers_all_recover_from_the_thinking_budget_rejection(store):
     several studies were extracted at once the first worker flipped it and
     every other worker concluded it had never sent the setting — turning a
     recoverable rejection into a permanent error for those studies."""
+    import threading
     from concurrent.futures import ThreadPoolExecutor
 
-    class Rejecting(FakeClient):
-        pass
-
-    client = Rejecting()
+    workers = 4
+    client = FakeClient()
     original = client.models.generate_content
+    # Hold every worker at its FIRST call until all of them have arrived, so
+    # the race is guaranteed rather than left to thread scheduling — without
+    # this the first worker finishes its whole recovery before the second
+    # even starts, and the bug stays invisible.
+    barrier = threading.Barrier(workers)
+    first_call_done = threading.Event()
 
     def generate(**kwargs):
+        if not first_call_done.is_set():
+            barrier.wait(timeout=5)
         if getattr(kwargs["config"], "thinking_config", None) is not None:
             raise RuntimeError("400 INVALID_ARGUMENT")
+        first_call_done.set()
         return original(**kwargs)
 
     client.models.generate_content = generate
     ex = extractor(store, client)
-    articles = [article(str(i)) for i in range(4)]
+    articles = [article(str(i)) for i in range(workers)]
 
-    with ThreadPoolExecutor(max_workers=4) as pool:
+    with ThreadPoolExecutor(max_workers=workers) as pool:
         results = list(pool.map(lambda a: ex.extract(a, "RCT"), articles))
 
     assert [r["status"] for r in results] == ["ok"] * 4
