@@ -101,33 +101,58 @@ def test_exercise_vocabulary_alone_qualifies():
 def test_generic_words_never_become_match_terms():
     """'therapy' or 'programme' would match almost any figure, so they carry
     no evidence that the picture is about this treatment."""
-    assert topic_terms(["exercise therapy programme"], "") == set()
-    assert topic_terms(["extracorporeal shockwave therapy"], "achilles tendinopathy") == {
-        "extracorporeal", "shockwave", "achilles", "tendinopathy",
+    assert topic_terms(["exercise therapy programme"]) == set()
+    assert topic_terms(["extracorporeal shockwave therapy"]) == {
+        "extracorporeal", "shockwave",
     }
+
+
+def test_the_pathology_alone_does_not_qualify_a_figure():
+    """Regression: a bridging-exercise photograph from a genuine Achilles
+    paper appeared under "Education / advice" because the caption's article
+    mentioned Achilles. Right body part, wrong treatment."""
+    terms = topic_terms(["patient education and advice"])
+    achilles_figure = item(
+        "Offset bridging exercise", title="Exercise for Achilles tendinopathy"
+    )
+    assert score_item(achilles_figure, required_terms=terms) is None
 
 
 def test_a_figure_of_a_different_treatment_is_rejected():
     """Regression from the live run: searching "corticosteroid injection
     achilles tendinopathy" returned a bridging-exercise photograph, and the
     panel showed it under the injection heading."""
-    terms = topic_terms(["corticosteroid injection"], "achilles tendinopathy")
+    terms = topic_terms(["corticosteroid injection"])
     assert score_item(item("Offset bridging exercise"), required_terms=terms) is None
 
 
 def test_a_figure_that_names_the_treatment_passes():
-    terms = topic_terms(["corticosteroid injection"], "achilles tendinopathy")
+    terms = topic_terms(["corticosteroid injection"])
     caption = "Ultrasound-guided corticosteroid injection technique, step 1."
     assert score_item(item(caption), required_terms=terms) is not None
 
 
 def test_the_article_title_can_supply_the_match():
-    terms = topic_terms(["extracorporeal shockwave therapy"], "achilles tendinopathy")
+    terms = topic_terms(["extracorporeal shockwave therapy"])
     figure = item(
         "Devices investigated in the present study. (A) Working principle.",
         title="Comparison of extracorporeal shock wave devices",
     )
     assert score_item(figure, required_terms=terms) is not None
+
+
+def test_a_method_with_no_specific_wording_gets_no_figure_at_all():
+    """The "protocol not specified" bucket cannot verify relevance, so it
+    must show no picture rather than a decorative one."""
+    from app.protocols.figures import OpenIFigureSource
+
+    class ExplodingSession:
+        def get(self, url, timeout=None):
+            raise AssertionError("must not reach the network")
+
+    source = OpenIFigureSource(session=ExplodingSession(), min_interval=0)
+    assert source.find_figure("achilles", "Exercise therapy (protocol not specified)",
+                              source_names=["exercise therapy"]) is None
 
 
 def test_the_same_figure_is_not_offered_twice_in_one_panel():
