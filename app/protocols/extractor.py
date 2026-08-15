@@ -36,6 +36,12 @@ from .models import NOT_REPORTED, InterventionRecord
 
 PROMPT_VERSION = "1"
 
+# The SDK sets no request timeout of its own. Measured on 2026-08-15: typical
+# extractions return in ~1.2s, but one call hung for 81.8s and dragged a
+# ten-study panel out to nearly three minutes. A bounded timeout turns that
+# stall into a fast, retryable failure.
+REQUEST_TIMEOUT_MS = 25_000
+
 # A study rarely evaluates more than a handful of arms; the cap keeps one
 # malformed response from flooding a method card.
 MAX_INTERVENTIONS = 4
