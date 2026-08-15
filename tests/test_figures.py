@@ -95,6 +95,45 @@ def test_exercise_vocabulary_alone_qualifies():
     assert score_item(item(PLAIN_EXERCISE_CAP)) is not None
 
 
+# ------------------------------------------------- must be about THIS method
+
+
+def test_generic_words_never_become_match_terms():
+    """'therapy' or 'programme' would match almost any figure, so they carry
+    no evidence that the picture is about this treatment."""
+    assert topic_terms(["exercise therapy programme"], "") == set()
+    assert topic_terms(["extracorporeal shockwave therapy"], "achilles tendinopathy") == {
+        "extracorporeal", "shockwave", "achilles", "tendinopathy",
+    }
+
+
+def test_a_figure_of_a_different_treatment_is_rejected():
+    """Regression from the live run: searching "corticosteroid injection
+    achilles tendinopathy" returned a bridging-exercise photograph, and the
+    panel showed it under the injection heading."""
+    terms = topic_terms(["corticosteroid injection"], "achilles tendinopathy")
+    assert score_item(item("Offset bridging exercise"), required_terms=terms) is None
+
+
+def test_a_figure_that_names_the_treatment_passes():
+    terms = topic_terms(["corticosteroid injection"], "achilles tendinopathy")
+    caption = "Ultrasound-guided corticosteroid injection technique, step 1."
+    assert score_item(item(caption), required_terms=terms) is not None
+
+
+def test_the_article_title_can_supply_the_match():
+    terms = topic_terms(["extracorporeal shockwave therapy"], "achilles tendinopathy")
+    figure = item(
+        "Devices investigated in the present study. (A) Working principle.",
+        title="Comparison of extracorporeal shock wave devices",
+    )
+    assert score_item(figure, required_terms=terms) is not None
+
+
+def test_the_same_figure_is_not_offered_twice_in_one_panel():
+    assert select_figure([item(PLAIN_EXERCISE_CAP, "7")], set(), exclude_pmcids={"7"}) is None
+
+
 def test_an_item_without_an_image_url_is_unusable():
     assert score_item(item(EXERCISE_CAP, img="")) is None
 
