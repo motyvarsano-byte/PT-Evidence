@@ -83,6 +83,16 @@ class FigureLookupError(RuntimeError):
     single Open-i rate-limit would hide a figure until next month."""
 
 
+# Words too generic to prove a figure is about a particular treatment.
+_GENERIC_TOKENS = frozenset({
+    "therapy", "therapies", "therapeutic", "exercise", "exercises",
+    "training", "program", "programme", "rehabilitation", "rehab",
+    "treatment", "treatments", "intervention", "interventions", "care",
+    "usual", "standard", "unspecified", "general", "daily", "weekly",
+    "group", "groups", "protocol", "physiotherapy", "management",
+    "conservative", "supervised", "based", "with", "and", "for", "the",
+})
+
 SCORE_IN_RESULT_SET = 100
 SCORE_HAS_STEPS = 50
 SCORE_TREATMENT_VOCAB = 20
