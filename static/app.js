@@ -509,11 +509,11 @@ function figureHtml(figure) {
   </figure>`;
 }
 
-function methodHtml(method, index) {
+function methodHtml(method, index, awaitsFigure) {
   const rank = method.top_rank || 6;
   const open = index === 0;
   return `
-  <article class="method" data-level="${rank}">
+  <article class="method" data-level="${rank}" data-method="${esc(method.name)}">
     <button class="method-head" aria-expanded="${open}">
       ${pyramidGlyph(Object.keys(method.evidence_mix).sort(
         (a, b) => (EVIDENCE_RANK[a] || 9) - (EVIDENCE_RANK[b] || 9))[0])}
@@ -525,9 +525,33 @@ function methodHtml(method, index) {
     <div class="method-body"${open ? "" : " hidden"}>
       <p class="dose-head">Protocol as reported by each study</p>
       <ul class="dose-list">${method.rows.map(doseRowHtml).join("")}</ul>
-      ${figureHtml(method.figure)}
+      <div class="figure-slot">${awaitsFigure
+        ? '<p class="figure-pending">Looking for a published figure of this treatment in PMC…</p>' : ""}</div>
     </div>
   </article>`;
+}
+
+/* Figures are requested one method at a time, after the evidence is already
+   on screen. Open-i is the flakiest dependency in the app — a lookup was
+   measured taking 79.8s before failing — and a picture must never be the
+   reason a clinician waits for, or loses, the protocol itself. Sequential,
+   because the server throttles its calls to NLM anyway. */
+async function loadFigures(query, methodNames) {
+  for (const name of methodNames) {
+    if (state.search.protocolQ !== query) return;
+    const slot = document.querySelector(
+      `.method[data-method="${CSS.escape(name)}"] .figure-slot`
+    );
+    if (!slot) continue;
+    try {
+      const { figure } = await api(
+        `/api/protocol/figure?${new URLSearchParams({ q: query, method: name })}`
+      );
+      slot.innerHTML = figure ? figureHtml(figure) : "";
+    } catch {
+      slot.innerHTML = "";
+    }
+  }
 }
 
 function renderProtocol(data) {
