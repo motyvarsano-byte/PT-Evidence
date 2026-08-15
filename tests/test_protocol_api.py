@@ -56,10 +56,13 @@ class FakeFigures:
         self.boom = boom
         self.calls = []
 
-    def find_figure(self, pathology, intervention, result_pmids=None):
-        self.calls.append((pathology, intervention))
+    def find_figure(self, pathology, intervention, result_pmids=None,
+                    source_names=None, exclude_pmcids=None):
+        self.calls.append((pathology, intervention, tuple(source_names or ())))
         if self.boom:
             raise RuntimeError("Open-i unavailable")
+        if self.figure and self.figure.pmcid in (exclude_pmcids or set()):
+            return None
         return self.figure
 
 
