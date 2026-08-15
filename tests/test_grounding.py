@@ -31,9 +31,13 @@ ABSTRACT = (
 def record(**kwargs) -> dict:
     base = {
         "name": "Eccentric loading",
+        # The model must quote every sentence it draws a number from — the
+        # dose sentence AND the results sentence. That is the contract the
+        # verifier enforces, not an incidental detail of this fixture.
         "evidence_spans": [
             "performing three sets of 15 repetitions twice daily",
             "delivered over 12 weeks with weekly supervision",
+            "VISA-A scores improved by 18 points in the eccentric group",
         ],
         "dosage": "3 sets of 15 repetitions, twice daily",
         "duration": "12 weeks",
