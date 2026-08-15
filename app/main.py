@@ -108,7 +108,9 @@ def _feed_is_stale(last_refresh: str | None) -> bool:
         return True
 
 
-def create_app(store: Store, pubmed, summarizer: Summarizer) -> FastAPI:
+def create_app(
+    store: Store, pubmed, summarizer: Summarizer, extractor=None, figure_source=None
+) -> FastAPI:
     app = FastAPI(title="PT Evidence", docs_url=None, redoc_url=None)
     _add_basic_auth(app)
 
