@@ -169,6 +169,55 @@ def _serialize(method, articles: dict[str, tuple[Article, str]]) -> dict:
     }
 
 
+def _methods_for(store: Store, extractor, pairs: list[tuple[Article, str]]):
+    """The clustered methods for a query, and the article map behind them.
+
+    Cheap to call twice: every extraction is cached per study, so the figure
+    endpoint rebuilds the same methods without a single model call."""
+    usable = select_studies(pairs)
+    articles = {a.pmid: (a, ec) for a, ec in usable}
+    records, statuses = _extract_all(extractor, usable)
+    if not records:
+        return [], articles, statuses, usable
+
+    methods = cluster_records(records)
+    methods.sort(
+        key=lambda m: (
+            # "They exercised, but the abstract does not say how" is real
+            # evidence but not an actionable method — it goes last whatever
+            # its studies' rank.
+            m.name == GENERIC_EXERCISE,
+            min(_rank_of(articles[r.pmid][1]) for r in m.records),
+            -len(m.records),
+            m.name,
+        )
+    )
+    return methods[:MAX_METHODS], articles, statuses, usable
+
+
+def figure_for_method(
+    store: Store,
+    extractor,
+    figure_source,
+    pairs: list[tuple[Article, str]],
+    query: str,
+    method_name: str,
+) -> dict | None:
+    """One method's figure, looked up on its own.
+
+    Figures live behind their own request because Open-i is the least
+    reliable dependency in the app: a lookup measured at 79.8s-to-failure
+    would otherwise hold the whole evidence panel hostage to a picture."""
+    if figure_source is None:
+        return None
+    methods, _, _, _ = _methods_for(store, extractor, pairs)
+    method = next((m for m in methods if m.name == method_name), None)
+    if method is None:
+        return None
+    _attach_figure(store, figure_source, query, method, set(), set())
+    return asdict(method.figure) if method.figure else None
+
+
 def build_panel(
     store: Store,
     extractor,
