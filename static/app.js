@@ -580,7 +580,7 @@ function renderProtocol(data) {
       quoted from one study and links to it — values the source did not support were removed,
       not guessed.</p>
     </div>
-    ${data.methods.map(methodHtml).join("")}
+    ${data.methods.map((m, i) => methodHtml(m, i, awaits.has(m.name))).join("")}
     <p class="protocols-foot">${ICONS.shield}<span>Protocol details are extracted from validated
     source abstracts and verified against them. Figures are published figures from PMC articles,
     shown with their original captions — no image is generated. Verify the original publication
