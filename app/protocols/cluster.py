@@ -22,6 +22,11 @@ from .models import InterventionRecord, TreatmentMethod
 # "aquatic exercise" (0.33) apart while merging reworded phrasings.
 SIMILARITY_THRESHOLD = 0.6
 
+# Everything that amounts to "they exercised, but the abstract does not say
+# how". Named rather than hidden: a therapist should see that the evidence
+# exists without being told it describes a specific protocol.
+GENERIC_EXERCISE = "Exercise therapy (protocol not specified)"
+
 # Curated clinical synonyms, most specific first: the first entry whose every
 # trigger phrase appears in the name wins. Triggers are matched against the
 # normalized name, so casing, hyphens and punctuation do not matter.
