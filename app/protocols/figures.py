@@ -120,15 +120,21 @@ def _has_any(caption: str, terms) -> bool:
     return any(term in lowered for term in terms)
 
 
-def topic_terms(names: list[str], pathology: str) -> set[str]:
+def topic_terms(names: list[str]) -> set[str]:
     """Words that a figure about *this* method must actually mention.
 
-    Built from the wording the studies themselves used plus the pathology, so
-    "extracorporeal shockwave therapy" contributes 'extracorporeal' and
-    'shockwave' — generic scaffolding like 'therapy' or 'programme' would
-    match anything and is dropped."""
+    Built from the wording the studies themselves used, so "extracorporeal
+    shockwave therapy" contributes 'extracorporeal' and 'shockwave'; generic
+    scaffolding like 'therapy' or 'programme' would match anything and is
+    dropped.
+
+    Deliberately excludes the pathology. Live run on 2026-08-15: allowing
+    'achilles' to satisfy the gate let a bridging-exercise photograph — from
+    a genuine Achilles paper — appear under the heading "Education / advice".
+    Being about the right body part is not being about the right treatment.
+    """
     terms = set()
-    for text in list(names) + [pathology]:
+    for text in names:
         for token in normalize(text).split():
             if len(token) >= 4 and token not in _GENERIC_TOKENS:
                 terms.add(token)
