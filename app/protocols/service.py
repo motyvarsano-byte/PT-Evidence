@@ -210,11 +210,28 @@ def figure_for_method(
     would otherwise hold the whole evidence panel hostage to a picture."""
     if figure_source is None:
         return None
-    methods, _, _, _ = _methods_for(store, extractor, pairs)
-    method = next((m for m in methods if m.name == method_name), None)
-    if method is None:
+    methods, articles, _, _ = _methods_for(store, extractor, pairs)
+    index = next((i for i, m in enumerate(methods) if m.name == method_name), None)
+    if index is None:
         return None
-    _attach_figure(store, figure_source, query, method, set(), set())
+
+    # Each method is now its own request, so the panel-wide state the
+    # single-pass version held in local variables has to be rebuilt here:
+    #  - which studies are on screen, so a figure from one of them can be
+    #    preferred and labelled as such;
+    #  - which figures the higher-ranked methods already claimed, so the
+    #    same picture never appears under two headings. Those methods are
+    #    requested first and their results are cached, so reading the cache
+    #    reproduces exactly what the client is already showing.
+    used_pmcids = set()
+    for earlier in methods[:index]:
+        cached = store.get_figure(figure_cache_key(query, earlier.name))
+        if cached is not None and cached[0]:
+            used_pmcids.add(cached[0]["pmcid"])
+
+    _attach_figure(store, figure_source, query, methods[index],
+                   set(articles), used_pmcids)
+    method = methods[index]
     return asdict(method.figure) if method.figure else None
 
 
