@@ -197,8 +197,9 @@ def build_panel(
 
     if figure_source is not None:
         result_pmids = set(articles)
+        used_pmcids: set[str] = set()
         for method in methods[:MAX_FIGURE_LOOKUPS]:
-            _attach_figure(store, figure_source, query, method, result_pmids)
+            _attach_figure(store, figure_source, query, method, result_pmids, used_pmcids)
 
     return {
         "query": query,
