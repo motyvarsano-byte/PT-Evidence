@@ -155,7 +155,7 @@ def build_panel(
     query: str,
 ) -> dict:
     """Returns the /api/protocol payload. Never raises."""
-    usable = [(a, ec) for a, ec in pairs if a.abstract.strip()][:MAX_STUDIES]
+    usable = select_studies(pairs)
     articles = {a.pmid: (a, ec) for a, ec in usable}
 
     records, statuses = _extract_all(extractor, usable)
