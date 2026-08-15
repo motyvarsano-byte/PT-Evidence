@@ -175,13 +175,23 @@ that Rule F later disqualifies cannot survive in the treatment panel.
       "evidence_span": "…verbatim quote from the abstract…",
       "dropped_fields": []
     }],
-    "figure": {
-      "pmcid": "4981065", "image_url": "https://openi.nlm.nih.gov/imgs/512/…",
-      "caption": "…verbatim…", "license": "CC BY 4.0" /* or null */,
-      "article_url": "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC4981065",
-      "from_result_set": true, "has_steps": true
-    }
-  }]
+    "figure": null            // always null here; see the figure endpoint
+  }],
+  "figure_methods": ["Eccentric loading", "…"]   // which to request figures for
+}
+```
+
+`GET /api/protocol/figure?q=<pathology>&method=<name>` →
+
+```jsonc
+{
+  "figure": {
+    "pmcid": "4981065", "image_url": "https://openi.nlm.nih.gov/imgs/512/…",
+    "caption": "…verbatim, tags stripped, otherwise unedited…",
+    "license": "CC BY 4.0" /* or null when PMC declares none */,
+    "article_url": "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC4981065",
+    "from_result_set": false, "has_steps": true
+  }
 }
 ```
 
