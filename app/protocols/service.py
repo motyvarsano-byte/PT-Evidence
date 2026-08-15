@@ -188,6 +188,10 @@ def build_panel(
     methods = cluster_records(records)
     methods.sort(
         key=lambda m: (
+            # "They exercised, but the abstract does not say how" is real
+            # evidence but not an actionable method — it goes last whatever
+            # its studies' rank.
+            m.name == GENERIC_EXERCISE,
             min(_rank_of(articles[r.pmid][1]) for r in m.records),
             -len(m.records),
             m.name,
