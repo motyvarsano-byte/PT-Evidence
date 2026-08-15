@@ -28,6 +28,14 @@ services:
       # Get a free key at https://aistudio.google.com/apikey
       - key: GEMINI_API_KEY
         sync: false
+      # Password protection. Render asks for both when you deploy; fill them
+      # in. Leaving them blank publishes the app to anyone with the URL, and
+      # every AI summary they trigger is billed to the key above — the app
+      # logs a warning at startup if that happens.
+      - key: APP_USERNAME
+        sync: false
+      - key: APP_PASSWORD
+        sync: false
       # Optional: override the summarization model (default in code is the same).
       - key: PT_EVIDENCE_MODEL
         value: "gemini-3.5-flash-lite"
