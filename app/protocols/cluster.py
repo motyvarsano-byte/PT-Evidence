@@ -101,9 +101,12 @@ def canonical_name(raw: str) -> str:
     key = normalize(raw)
     if not key:
         return ""
+    # Whole-phrase matching only. Substring matching would read "traction"
+    # out of "scapular retraction" and file a shoulder drill under spinal
+    # traction — a wrong heading over a correctly cited row is still wrong.
     padded = f" {key} "
     for triggers, label in _SYNONYMS:
-        if all(f" {t} " in padded or t in key for t in triggers):
+        if all(f" {t} " in padded for t in triggers):
             return label
     # Unknown intervention: keep the clinician's own wording, tidied.
     return key[:1].upper() + key[1:]
