@@ -83,6 +83,28 @@ def test_results_artefacts_are_vetoed_outright():
         assert score_item(item(caption)) is None, caption
 
 
+def test_a_results_figure_that_never_says_forest_plot_is_still_vetoed():
+    """Caught in the browser on a live run: this exact caption was shown as
+    an illustration of eccentric loading. A figure that reports statistics
+    is a results figure whatever it calls itself."""
+    caption = (
+        "Standardised mean differences for outcomes of pain & function "
+        "following intervention with exercise modalities. EE = eccentric "
+        "exercise; SWT = shock wave therapy."
+    )
+    terms = topic_terms(["eccentric loading"])
+    assert score_item(item(caption), required_terms=terms) is None
+
+
+def test_other_statistical_captions_are_vetoed_too():
+    for caption in [
+        "Pooled effect size for pain at 12 weeks in the exercise group.",
+        "Odds ratio for return to sport after eccentric training.",
+        "Correlation between training volume and VISA-A exercise scores.",
+    ]:
+        assert score_item(item(caption)) is None, caption
+
+
 def test_a_veto_beats_everything_including_being_the_cited_study():
     assert score_item(item(FOREST_CAP, pmid="55"), result_pmids={"55"}) is None
 
