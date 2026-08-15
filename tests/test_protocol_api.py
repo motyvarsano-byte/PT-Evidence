@@ -250,13 +250,16 @@ def test_the_same_figure_is_never_shown_under_two_methods(store):
                                "2": [rec("2", "dry needling")]})
     figures = FakeFigures(FIGURE)  # the same figure for whatever is asked
 
-    first = figure_for_method(store, extractor, figures, pairs, "achilles",
-                              "Eccentric loading")
-    second = figure_for_method(store, extractor, figures, pairs, "achilles",
-                               "Dry needling")
+    # Request in the order the client does — the order the panel published.
+    panel = build_panel(store, extractor, figures, pairs, "achilles")
+    order = panel["figure_methods"]
+    assert len(order) == 2
 
-    assert first["pmcid"] == "4981065"
-    assert second is None, "the second method must not repeat the first's figure"
+    results = [figure_for_method(store, extractor, figures, pairs, "achilles", name)
+               for name in order]
+
+    assert results[0]["pmcid"] == "4981065"
+    assert results[1] is None, "the second method must not repeat the first's figure"
 
 
 def test_a_figure_from_a_displayed_study_is_labelled_as_such(store):
