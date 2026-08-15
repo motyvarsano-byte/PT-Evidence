@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     מחבר את הפרויקט למאגר GitHub ודוחף אליו את הקוד.
 
@@ -17,7 +17,11 @@ param(
     [string]$RepoName = "pt-evidence"
 )
 
-$ErrorActionPreference = "Stop"
+# מכוון: 'Continue' ולא 'Stop'. ב-PowerShell 5.1 כל שורה ש-git כותב ל-stderr
+# הופכת ל-ErrorRecord, ותחת 'Stop' זה מפיל את הסקריפט גם כשה-git הצליח
+# (למשל "No such remote 'origin'" — מצב תקין לגמרי לפני החיבור הראשון).
+# לכן כל שלב קריטי נבדק כאן במפורש דרך $LASTEXITCODE.
+$ErrorActionPreference = "Continue"
 Set-Location -Path $PSScriptRoot
 
 function Say($text, $color = "White") { Write-Host $text -ForegroundColor $color }
@@ -33,8 +37,8 @@ if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
 }
 
 # --- בדיקה 2: אנחנו במאגר git הנכון ---
-$top = (git rev-parse --show-toplevel 2>$null)
-if (-not $top) { Say "התיקייה הזו אינה מאגר git." "Red"; exit 1 }
+$top = git rev-parse --show-toplevel
+if ($LASTEXITCODE -ne 0 -or -not $top) { Say "התיקייה הזו אינה מאגר git." "Red"; exit 1 }
 Say "מאגר: $top" "DarkGray"
 
 # --- בדיקה 3: הענף חייב להיות main (render.yaml מצפה לזה) ---
@@ -68,7 +72,11 @@ if ($dirty) {
 
 # --- חיבור ל-GitHub ---
 $url = "https://github.com/$GitHubUser/$RepoName.git"
-$existing = (git remote get-url origin 2>$null)
+# `git remote` מדפיס כלום ויוצא 0 כשאין remote — בניגוד ל-`git remote get-url`
+# שכותב שגיאה ל-stderr ומפיל את הסקריפט.
+$remotes = @(git remote)
+$existing = $null
+if ($remotes -contains "origin") { $existing = git config --get remote.origin.url }
 if ($existing) {
     if ($existing -ne $url) {
         Say "מעדכן את כתובת המאגר מ- $existing ל- $url" "Yellow"
