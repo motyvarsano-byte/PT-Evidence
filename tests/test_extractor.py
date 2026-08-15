@@ -247,7 +247,7 @@ def test_parallel_workers_all_recover_from_the_thinking_budget_rejection(store):
     with ThreadPoolExecutor(max_workers=workers) as pool:
         results = list(pool.map(lambda a: ex.extract(a, "RCT"), articles))
 
-    assert [r["status"] for r in results] == ["ok"] * 4
+    assert [r["status"] for r in results] == ["ok"] * workers
     assert all(len(r["records"]) == 1 for r in results)
 
 
