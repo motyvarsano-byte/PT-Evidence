@@ -5,7 +5,7 @@ themselves, so a wrong merge is a presentation error rather than an evidence
 error. The rules are still worth pinning down: over-merging would imply two
 studies agree when they do not.
 """
-from app.protocols.cluster import canonical_name, cluster_records
+from app.protocols.cluster import GENERIC_EXERCISE, canonical_name, cluster_records
 from app.protocols.models import InterventionRecord
 
 
