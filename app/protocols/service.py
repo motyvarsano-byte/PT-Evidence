@@ -97,16 +97,31 @@ def _extract_all(extractor, pairs: list[tuple[Article, str]]) -> tuple[list, set
 
 
 def _attach_figure(store: Store, figure_source, pathology: str, method,
-                   result_pmids: set[str]) -> None:
+                   result_pmids: set[str], used_pmcids: set[str]) -> None:
     """Look up one figure, preferring the cache. A `None` outcome is cached
     too — "no qualifying figure exists" is a real answer worth remembering."""
     key = figure_cache_key(pathology, method.name)
     cached = store.get_figure(key)
     if cached is not None:
-        method.figure = Figure(**cached[0]) if cached[0] else None
+        figure = Figure(**cached[0]) if cached[0] else None
+        # The same figure under two headings reads as if the app picked a
+        # stock image, which is exactly the impression this feature must not
+        # give. One method keeps it; the other shows none.
+        method.figure = None if (figure and figure.pmcid in used_pmcids) else figure
+        if method.figure:
+            used_pmcids.add(method.figure.pmcid)
         return
     try:
-        figure = figure_source.find_figure(pathology, method.name, result_pmids)
+        figure = figure_source.find_figure(
+            pathology,
+            method.name,
+            result_pmids,
+            # The studies' own wording is a better match key than our tidied
+            # heading: "extracorporeal shockwave therapy" finds the figure
+            # that "Shockwave therapy" alone would miss.
+            source_names=[r.name for r in method.records],
+            exclude_pmcids=set(used_pmcids),
+        )
     except Exception:
         # The service did not answer. Show no figure, but do NOT record that
         # as "no figure exists" — a rate-limited minute would otherwise hide
