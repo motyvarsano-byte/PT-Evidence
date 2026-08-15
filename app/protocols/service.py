@@ -14,7 +14,7 @@ from dataclasses import asdict
 from ..evidence.models import Article
 from ..evidence.validator import EVIDENCE_RANK
 from ..store import Store
-from .cluster import cluster_records
+from .cluster import GENERIC_EXERCISE, cluster_records
 from .models import Figure, InterventionRecord
 
 # Ten studies is roughly where a therapist stops reading and where the
