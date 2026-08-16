@@ -48,6 +48,13 @@ CANDIDATE_COUNT = 15
 DEFAULT_TIMEOUT = 12
 DEFAULT_RETRIES = 1
 
+# Wikimedia's User-Agent policy (meta.wikimedia.org/wiki/User-Agent_policy)
+# rejects unidentified clients outright: confirmed live on 2026-08-16 by
+# replaying the exact same request with and without this header — the
+# generic `python-requests/...` UA gets 403 Forbidden, an identified one
+# gets 200. The same courtesy `PubMedClient` already extends to NCBI.
+DEFAULT_USER_AGENT = "pt-evidence/1.0 (contact: motyvarsano@gmail.com)"
+
 _IMAGE_EXTENSIONS = (".jpg", ".jpeg", ".png", ".svg", ".gif", ".webp")
 
 _STEP_RE = re.compile(r"(\bstep\s*\d|\(\s*[a-f]\s*\)|\bpanel\s*[a-f]\b)", re.I)
