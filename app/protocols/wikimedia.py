@@ -180,8 +180,12 @@ class WikimediaFigureSource:
         min_interval: float = 0.5,
         timeout: int = DEFAULT_TIMEOUT,
         max_retries: int = DEFAULT_RETRIES,
+        user_agent: str = DEFAULT_USER_AGENT,
     ):
-        self.session = session or requests.Session()
+        if session is None:
+            session = requests.Session()
+            session.headers["User-Agent"] = user_agent
+        self.session = session
         self.min_interval = min_interval
         self.timeout = timeout
         self.max_retries = max_retries
