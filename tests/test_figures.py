@@ -105,6 +105,22 @@ def test_other_statistical_captions_are_vetoed_too():
         assert score_item(item(caption)) is None, caption
 
 
+def test_an_outcomes_summary_bar_chart_is_vetoed():
+    """Live finding: a PMC figure captioned "Summary of incontinence
+    outcomes for different combinations of physical therapy... black and
+    grey [bars for] statistically significant / non-significant measures"
+    was selected as a pelvic-floor-muscle-training illustration — it is a
+    results bar chart, not a treatment photograph, and named no term
+    already on the veto list."""
+    caption = (
+        "Summary of incontinence outcomes for different combinations of "
+        "physical therapy. Total number of positive and statistically "
+        "significant measures of incontinence (black) and non-significant "
+        "measures of incontinence (grey) for different combinations."
+    )
+    assert score_item(item(caption)) is None
+
+
 def test_a_veto_beats_everything_including_being_the_cited_study():
     assert score_item(item(FOREST_CAP, pmid="55"), result_pmids={"55"}) is None
 
