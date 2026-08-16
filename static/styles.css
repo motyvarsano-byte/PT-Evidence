@@ -1366,6 +1366,31 @@ select:focus-visible, input:focus-visible, .detail-close:focus-visible,
 .fig-prov .icon { width: 11px; height: 11px; vertical-align: -1px; }
 .lic-unknown { color: var(--faint); }
 
+/* A non-clinical illustration (Wikimedia Commons, only when no PMC figure
+   exists). Deliberately looks NOTHING like a study figure — amber warning
+   treatment and an explicit flag, so the distinction is visible before a
+   clinician reads a single word of the caption. */
+.method-figure.is-illustration {
+  background: var(--warn-bg);
+  border-color: var(--warn-line);
+}
+
+.illustration-flag {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--warn-ink);
+}
+.illustration-flag .icon { width: 15px; height: 15px; flex: none; }
+
+.method-figure.is-illustration .fig-prov { color: var(--warn-ink); opacity: 0.85; }
+.method-figure.is-illustration .fig-prov a { color: var(--warn-ink); font-weight: 600; }
+.method-figure.is-illustration .lic-unknown { color: var(--warn-ink); opacity: 0.7; }
+
 .protocols-foot {
   display: flex;
   gap: 9px;
