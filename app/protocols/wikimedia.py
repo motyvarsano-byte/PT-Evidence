@@ -261,12 +261,28 @@ class WikimediaFigureSource:
     ) -> Figure | None:
         """Deliberately searches on the treatment's own wording ONLY — see
         the module docstring for why combining it with the pathology would
-        be counterproductive here."""
-        names = source_names or [intervention]
+        be counterproductive here.
+
+        Tries several phrasings, shortest first (see MAX_QUERY_ATTEMPTS),
+        and returns as soon as one finds a qualifying figure. `intervention`
+        — the app's own tidied heading — is included as a candidate too,
+        but it is not preferred: a canonical label can itself collide with
+        an unrelated Commons domain (measured live: "Eccentric loading"
+        surfaces mechanical-engineering results before anything clinical,
+        while "eccentric exercise" — a study's own, more natural wording —
+        does not).
+        """
+        names = list(source_names or [intervention])
         required = topic_terms(names)
         if not required:
             return None
 
-        query = names[0] if names else intervention
-        items = self.search(query)
-        return select_figure(items, required, exclude_ids=exclude_ids)
+        candidates = sorted(
+            dict.fromkeys([*names, intervention]), key=lambda n: len(n.split())
+        )
+        for query in candidates[:MAX_QUERY_ATTEMPTS]:
+            items = self.search(query)
+            figure = select_figure(items, required, exclude_ids=exclude_ids)
+            if figure is not None:
+                return figure
+        return None
