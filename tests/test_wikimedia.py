@@ -179,6 +179,26 @@ def source(pages=None, exc=None, **kw):
     return WikimediaFigureSource(session=FakeSession(pages, exc), min_interval=0, **kw)
 
 
+def test_the_default_session_sends_a_descriptive_user_agent():
+    """Root cause of a live failure (2026-08-16): Wikimedia's API returns
+    403 Forbidden for requests with no User-Agent header — confirmed by
+    reproducing the exact request with and without one. Wikimedia's policy
+    requires a descriptive UA identifying the application and a contact,
+    the same courtesy `PubMedClient` already extends to NCBI."""
+    src = WikimediaFigureSource()
+    ua = src.session.headers.get("User-Agent", "")
+    assert "pt-evidence" in ua.casefold()
+    assert "@" in ua  # a contact address, per Wikimedia's UA policy
+
+
+def test_a_caller_supplied_session_is_never_have_its_headers_overridden():
+    """A caller providing their own session (e.g. the test fakes above, or
+    a future shared session) is trusted to have already configured it."""
+    fake = FakeSession()
+    WikimediaFigureSource(session=fake)
+    assert not hasattr(fake, "headers") or "User-Agent" not in getattr(fake, "headers", {})
+
+
 def test_find_figure_returns_the_best_result(monkeypatch):
     src = source(pages=[{"title": "File:Eccentric Exercise.png", "license": "CC0",
                          "url": "https://upload.wikimedia.org/thumb.png"}])
