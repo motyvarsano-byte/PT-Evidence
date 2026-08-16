@@ -565,7 +565,7 @@ function methodHtml(method, index, awaitsFigure) {
       <p class="dose-head">Protocol as reported by each study</p>
       <ul class="dose-list">${method.rows.map(doseRowHtml).join("")}</ul>
       <div class="figure-slot">${awaitsFigure
-        ? '<p class="figure-pending">Looking for a published figure of this treatment in PMC…</p>' : ""}</div>
+        ? '<p class="figure-pending">Looking for an illustration of this treatment…</p>' : ""}</div>
     </div>
   </article>`;
 }
