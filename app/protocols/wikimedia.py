@@ -64,6 +64,15 @@ DEFAULT_USER_AGENT = "pt-evidence/1.0 (contact: motyvarsano@gmail.com)"
 
 _IMAGE_EXTENSIONS = (".jpg", ".jpeg", ".png", ".svg", ".gif", ".webp")
 
+# Antique-book scans get bulk-uploaded to Commons under the book's full
+# title as the filename, and a common word in that title (e.g. "eccentric"
+# meaning "an odd person") can pass the vocabulary gate by accident. Rather
+# than chase every upload bot's naming convention individually, this is a
+# general signal: measured against real results, legitimate modern clinical
+# photo/diagram titles top out around 93 characters, while a confirmed
+# book-title dump ran 177. The cap sits well clear of both.
+_MAX_TITLE_LENGTH = 130
+
 _STEP_RE = re.compile(r"(\bstep\s*\d|\(\s*[a-f]\s*\)|\bpanel\s*[a-f]\b)", re.I)
 
 # Domains that share vocabulary with rehabilitation but are not it — caught
