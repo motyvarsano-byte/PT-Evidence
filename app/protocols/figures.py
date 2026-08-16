@@ -205,13 +205,15 @@ def _to_figure(raw: dict, result_pmids: set[str], license_value: str | None) -> 
     pmcid = str(raw.get("pmcid") or "")
     caption = clean_caption((raw.get("image") or {}).get("caption"))
     return Figure(
-        pmcid=pmcid,
+        source_id=pmcid,
         image_url=f"{IMAGE_BASE}{raw.get('imgLarge')}",
         caption=caption,
         article_url=f"{PMC_ARTICLE_BASE}PMC{pmcid}",
         license=license_value,
         from_result_set=str(raw.get("pmid") or "") in result_pmids,
         has_steps=has_step_markers(caption),
+        is_academic=True,
+        source_name="PMC",
     )
 
 
