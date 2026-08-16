@@ -39,7 +39,8 @@ def build_app():
     from app.evidence.pubmed_client import PubMedClient
     from app.main import create_app
     from app.protocols.extractor import build_extractor
-    from app.protocols.figures import OpenIFigureSource
+    from app.protocols.figures import CompositeFigureSource, OpenIFigureSource
+    from app.protocols.wikimedia import WikimediaFigureSource
     from app.store import Store
     from app.summarizer import build_summarizer
 
