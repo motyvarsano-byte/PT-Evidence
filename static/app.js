@@ -623,9 +623,10 @@ function renderProtocol(data) {
     </div>
     ${data.methods.map((m, i) => methodHtml(m, i, awaits.has(m.name))).join("")}
     <p class="protocols-foot">${ICONS.shield}<span>Protocol details are extracted from validated
-    source abstracts and verified against them. Figures are published figures from PMC articles,
-    shown with their original captions — no image is generated. Verify the original publication
-    before clinical application.</span></p>
+    source abstracts and verified against them. Figures are real photographs or diagrams — never
+    generated — preferably from the PMC article itself; when none exists, a non-clinical
+    illustration is shown instead and clearly labelled as such, with its source. Verify the
+    original publication before clinical application.</span></p>
   </section>`;
 
   el.querySelectorAll(".method-head").forEach((head) =>
