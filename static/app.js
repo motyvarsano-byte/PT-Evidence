@@ -500,8 +500,32 @@ function doseRowHtml(row) {
   </li>`;
 }
 
+/* Two visually distinct kinds of card, on purpose: an academic PMC figure
+   (teal, matches the rest of the evidence panel) and a non-clinical
+   illustration (amber warning treatment, an explicit "not from a study"
+   flag). A clinician must be able to tell which is which at a glance —
+   never by reading the fine print. */
 function figureHtml(figure) {
   if (!figure) return "";
+
+  if (!figure.is_academic) {
+    const license = figure.license
+      ? esc(figure.license)
+      : '<span class="lic-unknown">No license declared</span>';
+    return `
+    <figure class="method-figure is-illustration">
+      <div class="illustration-flag">${ICONS.notice.warn}<span>Illustration — not from a clinical study</span></div>
+      <img src="${esc(figure.image_url)}" alt="Illustration from ${esc(figure.source_name)}" loading="lazy">
+      <figcaption>
+        <p class="fig-caption">${esc(figure.caption)}</p>
+        <p class="fig-prov">
+          Source: ${esc(figure.source_name)}<span class="sep">·</span>${license}
+          <span class="sep">·</span><a href="${esc(figure.article_url)}" target="_blank" rel="noopener">View original ${ICONS.ext}</a>
+        </p>
+      </figcaption>
+    </figure>`;
+  }
+
   const origin = figure.from_result_set
     ? "From one of the studies above"
     : "From another PMC article on this topic";
@@ -512,12 +536,12 @@ function figureHtml(figure) {
 
   return `
   <figure class="method-figure">
-    <img src="${esc(figure.image_url)}" alt="Figure from PMC${esc(figure.pmcid)}" loading="lazy">
+    <img src="${esc(figure.image_url)}" alt="Figure from PMC${esc(figure.source_id)}" loading="lazy">
     <figcaption>
       ${figure.has_steps ? '<span class="steps-tag">Step-by-step</span>' : ""}
       <p class="fig-caption">${esc(figure.caption)}</p>
       <p class="fig-prov">
-        ${esc(origin)}<span class="sep">·</span>PMC${esc(figure.pmcid)}<span class="sep">·</span>${license}
+        ${esc(origin)}<span class="sep">·</span>PMC${esc(figure.source_id)}<span class="sep">·</span>${license}
         <span class="sep">·</span><a href="${esc(figure.article_url)}" target="_blank" rel="noopener">Source article ${ICONS.ext}</a>
       </p>
     </figcaption>
