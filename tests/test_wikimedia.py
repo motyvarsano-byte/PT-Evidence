@@ -260,3 +260,96 @@ def test_the_query_uses_the_treatments_own_wording_not_the_pathology():
 def test_a_declined_license_field_produces_no_figure_not_a_crash():
     src = source(pages=[{"title": "File:Eccentric Exercise.png", "license": None}])
     assert src.find_figure("x", "eccentric loading") is None
+
+
+def test_book_scans_are_vetoed_regardless_of_vocabulary_match():
+    """Live finding: an Internet-Archive book-scan upload used 'eccentric'
+    to mean an odd person, not a training method, and slipped past the
+    vocabulary gate because the word matched. '(IA ' marks the whole
+    category of scanned-document uploads, and none of them are clinical
+    photographs regardless of which words are in the caption."""
+    p = page(
+        "File:Opie Read in the Ozarks, including many of the rich, rare, "
+        "quaint, eccentric, ignorant and superstitious sayings (IA "
+        "opiereadinozarks00read).jpg"
+    )
+    assert score_item(p, required_terms={"eccentric"}) is None
+
+
+# --------------------------------------------------- multi-candidate query
+
+
+class SequenceSession:
+    """Returns a different canned page-list per call, keyed by which query
+    string the URL contains — lets a test assert exactly which candidate
+    queries were tried and in what order."""
+
+    def __init__(self, by_query: dict):
+        self.by_query = by_query
+        self.queries_seen = []
+
+    def get(self, url, timeout=None):
+        query = urllib.parse.parse_qs(urllib.parse.urlparse(url).query)["gsrsearch"][0]
+        self.queries_seen.append(query)
+        return FakeResponse(self.by_query.get(query, []))
+
+
+def test_shorter_candidate_phrasings_are_tried_before_longer_ones():
+    """Live finding: a verbose extracted phrase like 'eccentric
+    rehabilitation protocol' (one study's exact wording) rarely matches a
+    Commons file title, while a short common phrase like 'eccentric
+    exercise' often does. Shorter candidates go first."""
+    session = SequenceSession({
+        "eccentric training": [],
+        "eccentric exercises": [],
+        "Eccentric loading": [
+            {"title": "File:Eccentric Loading Exercise.png", "license": "CC0",
+             "url": "https://upload.wikimedia.org/thumb.png"},
+        ],
+    })
+    src = WikimediaFigureSource(session=session, min_interval=0)
+    figure = src.find_figure(
+        "achilles tendinopathy", "Eccentric loading",
+        source_names=["eccentric training", "eccentric exercises"],
+    )
+    assert figure is not None
+    assert "Eccentric Loading Exercise" in figure.caption
+    assert session.queries_seen == ["eccentric training", "eccentric exercises",
+                                    "Eccentric loading"]
+
+
+def test_the_search_stops_at_the_first_candidate_that_finds_something():
+    session = SequenceSession({
+        "eccentric exercise": [
+            {"title": "File:Eccentric Exercise.png", "license": "CC0",
+             "url": "https://upload.wikimedia.org/thumb.png"},
+        ],
+        "Eccentric loading": [
+            {"title": "File:Also Eccentric Exercise.png", "license": "CC0",
+             "url": "https://upload.wikimedia.org/other.png"},
+        ],
+    })
+    src = WikimediaFigureSource(session=session, min_interval=0)
+    src.find_figure("x", "Eccentric loading", source_names=["eccentric exercise"])
+    assert session.queries_seen == ["eccentric exercise"], (
+        "must not search a second candidate once the first one succeeds"
+    )
+
+
+def test_duplicate_candidate_phrasings_are_only_searched_once():
+    session = SequenceSession({"eccentric exercise": []})
+    src = WikimediaFigureSource(session=session, min_interval=0)
+    src.find_figure("x", "eccentric exercise", source_names=["eccentric exercise",
+                                                              "Eccentric Exercise"])
+    assert len(session.queries_seen) == 1
+
+
+def test_the_number_of_candidates_tried_is_bounded():
+    session = SequenceSession({})
+    src = WikimediaFigureSource(session=session, min_interval=0)
+    src.find_figure(
+        "x", "a", source_names=["one two", "three four five", "six seven eight nine",
+                                "ten eleven twelve thirteen fourteen",
+                                "fifteen sixteen seventeen eighteen nineteen twenty"],
+    )
+    assert len(session.queries_seen) <= 3
