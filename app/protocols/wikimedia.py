@@ -48,6 +48,13 @@ CANDIDATE_COUNT = 15
 DEFAULT_TIMEOUT = 12
 DEFAULT_RETRIES = 1
 
+# How many differently-worded searches one figure lookup may try. Measured
+# live: a study's own extracted wording ("eccentric rehabilitation
+# protocol") rarely matches a Commons file title, while a short common
+# phrase ("eccentric exercise") often does — so several phrasings are worth
+# trying, but each attempt costs a request, so it is bounded.
+MAX_QUERY_ATTEMPTS = 3
+
 # Wikimedia's User-Agent policy (meta.wikimedia.org/wiki/User-Agent_policy)
 # rejects unidentified clients outright: confirmed live on 2026-08-16 by
 # replaying the exact same request with and without this header — the
