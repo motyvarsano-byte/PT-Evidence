@@ -178,7 +178,7 @@ def test_a_method_with_no_specific_wording_gets_no_figure_at_all():
 
 
 def test_the_same_figure_is_not_offered_twice_in_one_panel():
-    assert select_figure([item(PLAIN_EXERCISE_CAP, "7")], set(), exclude_pmcids={"7"}) is None
+    assert select_figure([item(PLAIN_EXERCISE_CAP, "7")], set(), exclude_ids={"7"}) is None
 
 
 def test_an_item_without_an_image_url_is_unusable():
@@ -206,10 +206,12 @@ def test_select_returns_the_best_qualifying_figure():
         [item(FOREST_CAP, "1"), item(PLAIN_EXERCISE_CAP, "2"), item(EXERCISE_CAP, "3")],
         result_pmids=set(),
     )
-    assert figure.pmcid == "3"
+    assert figure.source_id == "3"
     assert figure.has_steps is True
     assert figure.image_url.startswith(IMAGE_BASE)
     assert figure.article_url.endswith("PMC3")
+    assert figure.is_academic is True
+    assert figure.source_name == "PMC"
 
 
 def test_a_service_failure_is_raised_not_reported_as_no_figure():
@@ -266,4 +268,157 @@ def test_an_open_license_breaks_a_tie_towards_the_reusable_figure():
         set(),
         license_for=lambda pmcid: "CC BY 4.0" if pmcid == "licensed" else "none",
     )
-    assert figure.pmcid == "licensed"
+    assert figure.source_id == "licensed"
+
+
+# ------------------------------------------------------- CompositeFigureSource
+
+
+def test_composite_prefers_the_primary_source():
+    from app.protocols.figures import CompositeFigureSource
+    from app.protocols.models import Figure
+
+    primary_figure = Figure(source_id="p1", image_url="u", caption="c", article_url="a")
+
+    class Primary:
+        def find_figure(self, *a, **kw):
+            return primary_figure
+
+    class Fallback:
+        def find_figure(self, *a, **kw):
+            raise AssertionError("must not be called when the primary succeeds")
+
+    source = CompositeFigureSource(Primary(), Fallback())
+    assert source.find_figure("x", "y") is primary_figure
+
+
+def test_composite_falls_back_when_the_primary_finds_nothing():
+    from app.protocols.figures import CompositeFigureSource
+    from app.protocols.models import Figure
+
+    fallback_figure = Figure(source_id="w1", image_url="u", caption="c", article_url="a",
+                             is_academic=False, source_name="Wikimedia Commons")
+
+    class Primary:
+        def find_figure(self, *a, **kw):
+            return None
+
+    class Fallback:
+        def find_figure(self, *a, **kw):
+            return fallback_figure
+
+    source = CompositeFigureSource(Primary(), Fallback())
+    result = source.find_figure("x", "y")
+    assert result is fallback_figure
+    assert result.is_academic is False
+
+
+def test_composite_falls_back_when_the_primary_raises():
+    from app.protocols.figures import CompositeFigureSource, FigureLookupError
+    from app.protocols.models import Figure
+
+    fallback_figure = Figure(source_id="w1", image_url="u", caption="c", article_url="a")
+
+    class Primary:
+        def find_figure(self, *a, **kw):
+            raise FigureLookupError("PMC unavailable")
+
+    class Fallback:
+        def find_figure(self, *a, **kw):
+            return fallback_figure
+
+    source = CompositeFigureSource(Primary(), Fallback())
+    assert source.find_figure("x", "y") is fallback_figure
+
+
+def test_composite_with_no_fallback_behaves_like_the_primary_alone():
+    from app.protocols.figures import CompositeFigureSource
+
+    class Primary:
+        def find_figure(self, *a, **kw):
+            return None
+
+    source = CompositeFigureSource(Primary(), fallback=None)
+    assert source.find_figure("x", "y") is None
+
+
+def test_composite_raises_when_primary_fails_and_there_is_no_fallback():
+    import pytest
+
+    from app.protocols.figures import CompositeFigureSource, FigureLookupError
+
+    class Primary:
+        def find_figure(self, *a, **kw):
+            raise FigureLookupError("PMC unavailable")
+
+    source = CompositeFigureSource(Primary(), fallback=None)
+    with pytest.raises(FigureLookupError):
+        source.find_figure("x", "y")
+
+
+def test_composite_caches_nothing_as_found_only_when_every_tried_source_answered():
+    """Regression risk: if the primary fails and the fallback merely finds
+    nothing, that must NOT be reported as a clean 'no figure exists' — the
+    caller would cache that for a month, hiding a PMC figure that a retry
+    might have found."""
+    import pytest
+
+    from app.protocols.figures import CompositeFigureSource, FigureLookupError
+
+    class FailingPrimary:
+        def find_figure(self, *a, **kw):
+            raise FigureLookupError("PMC unavailable")
+
+    class EmptyFallback:
+        def find_figure(self, *a, **kw):
+            return None
+
+    source = CompositeFigureSource(FailingPrimary(), EmptyFallback())
+    with pytest.raises(FigureLookupError):
+        source.find_figure("x", "y")
+
+
+def test_composite_raises_when_both_sources_fail():
+    import pytest
+
+    from app.protocols.figures import CompositeFigureSource, FigureLookupError
+
+    class FailingPrimary:
+        def find_figure(self, *a, **kw):
+            raise FigureLookupError("PMC unavailable")
+
+    class FailingFallback:
+        def find_figure(self, *a, **kw):
+            raise FigureLookupError("Wikimedia unavailable")
+
+    source = CompositeFigureSource(FailingPrimary(), FailingFallback())
+    with pytest.raises(FigureLookupError):
+        source.find_figure("x", "y")
+
+
+def test_composite_forwards_all_arguments_to_both_sources():
+    from app.protocols.figures import CompositeFigureSource
+
+    calls = []
+
+    class Primary:
+        def find_figure(self, pathology, intervention, result_pmids=None,
+                        source_names=None, exclude_ids=None):
+            calls.append(("primary", pathology, intervention, result_pmids,
+                         source_names, exclude_ids))
+            return None
+
+    class Fallback:
+        def find_figure(self, pathology, intervention, result_pmids=None,
+                        source_names=None, exclude_ids=None):
+            calls.append(("fallback", pathology, intervention, result_pmids,
+                         source_names, exclude_ids))
+            return None
+
+    source = CompositeFigureSource(Primary(), Fallback())
+    source.find_figure("achilles", "eccentric loading", {"1"}, ["eccentric exercise"], {"used"})
+
+    assert calls == [
+        ("primary", "achilles", "eccentric loading", {"1"}, ["eccentric exercise"], {"used"}),
+        ("fallback", "achilles", "eccentric loading", {"1"}, ["eccentric exercise"], {"used"}),
+    ]

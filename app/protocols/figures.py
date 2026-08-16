@@ -231,14 +231,14 @@ def select_figure(
     result_pmids: set[str] | None = None,
     license_for=None,
     required_terms: set[str] | None = None,
-    exclude_pmcids: set[str] | None = None,
+    exclude_ids: set[str] | None = None,
 ) -> Figure | None:
     """Best qualifying figure, or None. Never returns a disqualified figure."""
     result_pmids = result_pmids or set()
-    exclude_pmcids = exclude_pmcids or set()
+    exclude_ids = exclude_ids or set()
     scored = []
     for raw in items or []:
-        if str(raw.get("pmcid") or "") in exclude_pmcids:
+        if str(raw.get("pmcid") or "") in exclude_ids:
             continue
         score = score_item(raw, result_pmids, required_terms)
         if score is not None:
@@ -331,7 +331,7 @@ class OpenIFigureSource:
         intervention: str,
         result_pmids: set[str] | None = None,
         source_names: list[str] | None = None,
-        exclude_pmcids: set[str] | None = None,
+        exclude_ids: set[str] | None = None,
     ) -> Figure | None:
         """The best qualifying figure, or None when the service answered and
         nothing qualified. Raises FigureLookupError when it did not answer."""
@@ -349,5 +349,60 @@ class OpenIFigureSource:
             result_pmids,
             license_for=self.license_for,
             required_terms=required,
-            exclude_pmcids=exclude_pmcids,
+            exclude_ids=exclude_ids,
         )
+
+
+class CompositeFigureSource:
+    """Tries the primary (academic) figure source first; only when it finds
+    nothing does it fall back to a non-academic illustration source.
+
+    A figure counts as "does not exist" — the outcome `service.py` caches
+    for a month — only when every source that was actually tried answered.
+    If a source could not be reached, that is surfaced as a lookup failure
+    (never silently treated as "nothing found"), so a rate-limited PMC
+    outage can never be cached as "no illustration exists for this method"
+    just because the fallback happened to come up empty too.
+    """
+
+    def __init__(self, primary, fallback=None):
+        self.primary = primary
+        self.fallback = fallback
+
+    def find_figure(
+        self,
+        pathology: str,
+        intervention: str,
+        result_pmids: set[str] | None = None,
+        source_names: list[str] | None = None,
+        exclude_ids: set[str] | None = None,
+    ) -> Figure | None:
+        primary_failed = False
+        try:
+            figure = self.primary.find_figure(
+                pathology, intervention, result_pmids, source_names, exclude_ids
+            )
+            if figure is not None:
+                return figure
+        except Exception:
+            primary_failed = True
+
+        if self.fallback is None:
+            if primary_failed:
+                raise FigureLookupError("primary figure source unavailable")
+            return None
+
+        try:
+            figure = self.fallback.find_figure(
+                pathology, intervention, result_pmids, source_names, exclude_ids
+            )
+        except Exception as exc:
+            raise FigureLookupError(f"figure sources unavailable: {exc}") from exc
+
+        if figure is not None:
+            return figure
+        if primary_failed:
+            raise FigureLookupError(
+                "primary figure source unavailable; fallback found nothing"
+            )
+        return None

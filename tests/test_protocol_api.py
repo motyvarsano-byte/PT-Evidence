@@ -62,11 +62,11 @@ class FakeFigures:
         self.calls = []
 
     def find_figure(self, pathology, intervention, result_pmids=None,
-                    source_names=None, exclude_pmcids=None):
+                    source_names=None, exclude_ids=None):
         self.calls.append((pathology, intervention, tuple(source_names or ())))
         if self.boom:
             raise RuntimeError("Open-i unavailable")
-        if self.figure and self.figure.pmcid in (exclude_pmcids or set()):
+        if self.figure and self.figure.source_id in (exclude_ids or set()):
             return None
         return self.figure
 
@@ -82,7 +82,7 @@ def rec(pmid, name="eccentric exercise", **kw):
 
 
 FIGURE = Figure(
-    pmcid="4981065",
+    source_id="4981065",
     image_url="https://openi.nlm.nih.gov/imgs/512/x.png",
     caption="Step 1: heel raise; step 2: lower slowly.",
     article_url="https://www.ncbi.nlm.nih.gov/pmc/articles/PMC4981065",
@@ -199,7 +199,7 @@ def test_a_figure_is_fetched_and_cached_for_the_pathology_and_method(store):
     figure = figure_for_method(store, FakeExtractor({"1": [rec("1")]}), FakeFigures(FIGURE),
                                pairs, "achilles", "Eccentric loading")
 
-    assert figure["pmcid"] == "4981065"
+    assert figure["source_id"] == "4981065"
     assert figure["has_steps"] is True
     assert store.get_figure(figure_cache_key("achilles", "Eccentric loading")) is not None
 
@@ -236,7 +236,7 @@ def test_a_failed_lookup_is_not_remembered_as_no_figure_existing(store):
 
     recovered = figure_for_method(store, extractor, FakeFigures(FIGURE), pairs,
                                   "achilles", "Eccentric loading")
-    assert recovered["pmcid"] == "4981065"
+    assert recovered["source_id"] == "4981065"
 
 
 def test_the_same_figure_is_never_shown_under_two_methods(store):
@@ -258,7 +258,7 @@ def test_the_same_figure_is_never_shown_under_two_methods(store):
     results = [figure_for_method(store, extractor, figures, pairs, "achilles", name)
                for name in order]
 
-    assert results[0]["pmcid"] == "4981065"
+    assert results[0]["source_id"] == "4981065"
     assert results[1] is None, "the second method must not repeat the first's figure"
 
 

@@ -102,7 +102,7 @@ def _extract_all(extractor, pairs: list[tuple[Article, str]]) -> tuple[list, set
 
 
 def _attach_figure(store: Store, figure_source, pathology: str, method,
-                   result_pmids: set[str], used_pmcids: set[str]) -> None:
+                   result_pmids: set[str], used_source_ids: set[str]) -> None:
     """Look up one figure, preferring the cache. A `None` outcome is cached
     too — "no qualifying figure exists" is a real answer worth remembering."""
     key = figure_cache_key(pathology, method.name)
@@ -111,10 +111,12 @@ def _attach_figure(store: Store, figure_source, pathology: str, method,
         figure = Figure(**cached[0]) if cached[0] else None
         # The same figure under two headings reads as if the app picked a
         # stock image, which is exactly the impression this feature must not
-        # give. One method keeps it; the other shows none.
-        method.figure = None if (figure and figure.pmcid in used_pmcids) else figure
+        # give. One method keeps it; the other shows none. Applies whether
+        # the figure is a PMC id or a Wikimedia file title — both live in
+        # `source_id`.
+        method.figure = None if (figure and figure.source_id in used_source_ids) else figure
         if method.figure:
-            used_pmcids.add(method.figure.pmcid)
+            used_source_ids.add(method.figure.source_id)
         return
     try:
         figure = figure_source.find_figure(
@@ -125,17 +127,17 @@ def _attach_figure(store: Store, figure_source, pathology: str, method,
             # heading: "extracorporeal shockwave therapy" finds the figure
             # that "Shockwave therapy" alone would miss.
             source_names=[r.name for r in method.records],
-            exclude_pmcids=set(used_pmcids),
+            exclude_ids=set(used_source_ids),
         )
     except Exception:
-        # The service did not answer. Show no figure, but do NOT record that
-        # as "no figure exists" — a rate-limited minute would otherwise hide
-        # a real illustration until the cache expired a month later.
+        # No source could answer. Show no figure, but do NOT record that as
+        # "no figure exists" — a rate-limited minute would otherwise hide a
+        # real illustration until the cache expired a month later.
         method.figure = None
         return
     method.figure = figure
     if figure:
-        used_pmcids.add(figure.pmcid)
+        used_source_ids.add(figure.source_id)
     store.save_figure(key, asdict(figure) if figure else None)
 
 
@@ -223,14 +225,14 @@ def figure_for_method(
     #    same picture never appears under two headings. Those methods are
     #    requested first and their results are cached, so reading the cache
     #    reproduces exactly what the client is already showing.
-    used_pmcids = set()
+    used_source_ids = set()
     for earlier in methods[:index]:
         cached = store.get_figure(figure_cache_key(query, earlier.name))
         if cached is not None and cached[0]:
-            used_pmcids.add(cached[0]["pmcid"])
+            used_source_ids.add(cached[0]["source_id"])
 
     _attach_figure(store, figure_source, query, methods[index],
-                   set(articles), used_pmcids)
+                   set(articles), used_source_ids)
     method = methods[index]
     return asdict(method.figure) if method.figure else None
 
