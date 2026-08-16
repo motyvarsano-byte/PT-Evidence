@@ -32,9 +32,22 @@ class InterventionRecord:
 
 @dataclass
 class Figure:
-    """A figure from a PMC article, shown with its caption verbatim."""
+    """An illustration for a treatment method.
 
-    pmcid: str
+    Two kinds, always disclosed via `is_academic`/`source_name` — never
+    silently mixed:
+    - `is_academic=True` — a figure from a PMC Open Access article, shown
+      with its published caption verbatim.
+    - `is_academic=False` — a non-clinical illustration (currently
+      Wikimedia Commons), shown only when no PMC figure exists for the
+      method, and always labelled with where it came from.
+
+    `source_id` is a stable identifier scoped to `source_name` (a PMCID for
+    PMC, a Commons file title for Wikimedia) — used to build the source link
+    and to stop the same illustration appearing under two methods.
+    """
+
+    source_id: str
     image_url: str
     caption: str
     article_url: str
@@ -42,6 +55,8 @@ class Figure:
     from_result_set: bool = False
     has_steps: bool = False
     score: int = 0
+    is_academic: bool = True
+    source_name: str = "PMC"
 
 
 @dataclass
