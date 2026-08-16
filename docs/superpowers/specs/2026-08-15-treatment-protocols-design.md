@@ -234,6 +234,75 @@ Live end-to-end against real PubMed + Open-i + Gemini before sign-off.
 - Cross-study effect pooling or any statement stronger than what one
   abstract states.
 
+## 10. Non-academic fallback illustrations (2026-08-16)
+
+The user reported seeing **zero** images at all — PMC-only coverage (§9)
+turned out to be too sparse to be useful in practice. Decided: fall back to
+Wikimedia Commons when PMC has nothing, with every fallback figure
+disclosed as such (`Figure.is_academic=False`, `source_name`), never mixed
+in as if it were a study figure. New module `app/protocols/wikimedia.py`;
+`Figure.pmcid` renamed to `source_id` (generic across both sources);
+`figures.CompositeFigureSource` tries PMC first, Wikimedia only on a clean
+"nothing found," and treats a source that could not be reached as a lookup
+failure rather than silently falling through to "nothing exists" (so an
+outage is never cached as a permanent absence). UI: a distinct amber card
+with an explicit "⚠ Illustration — not from a clinical study" flag,
+`Source: Wikimedia Commons`, its license, and a link to the original —
+visually unmistakable from the teal PMC card.
+
+**What live testing found, each with a regression test:**
+
+- **403 Forbidden with no fix in the code at all.** Wikimedia's API policy
+  rejects the default `python-requests/…` User-Agent outright. Confirmed by
+  replaying the identical request with and without a header. Fixed with a
+  descriptive UA (mirrors the courtesy `PubMedClient` already extends to
+  NCBI).
+- **Query wording matters more than expected.** Commons search is AND-only:
+  combining the treatment with the pathology (as the PMC source does)
+  collapsed 10/10 test treatments to zero results — this source never does
+  that. But the studies' own extracted wording is often too verbose to
+  match a Commons title ("eccentric rehabilitation protocol" found
+  nothing; "eccentric exercise" found "Eccentric Exercise.png" instantly).
+  `find_figure` now tries up to 3 phrasings, shortest first, stopping at
+  the first that finds something.
+- **Book-scan noise, chased once, then stopped.** A plain search for
+  "eccentric loading" surfaced an engineering paper on helical springs
+  before anything about exercise; one book scan used "eccentric" to mean
+  "an odd person" and slipped past the vocabulary gate. Patching by
+  filename pattern was abandoned after the *same* book turned up re-hosted
+  under a different bot's naming convention with no shared marker — instead,
+  a measured length cap (real clinical titles topped out at 93 characters
+  in sampling; the confirmed bad one ran 177) catches the whole category of
+  antique bulk-uploads without needing to know every bot's convention.
+- **A cross-specialty word collision.** "Shockwave therapy" names both an
+  orthopedic treatment and an unrelated cardiology procedure. A search
+  surfaced a cardiac-shockwave photo as its *only* passing candidate — not
+  because it outranked the correct one, but because the genuinely relevant
+  hit used the abbreviation "ESWT" and never matched the literal word
+  "shockwave," leaving nothing else to compete. Fixed with a cardiology
+  veto, the same mechanism as the existing statistical-vocabulary veto.
+- **A pre-existing PMC gap, found while verifying this feature.** A PMC
+  figure captioned "Summary of incontinence outcomes... statistically
+  significant (black) / non-significant (grey) measures" — a results bar
+  chart — had been selected as a pelvic-floor-muscle-training illustration.
+  It named no chart-type word already on `figures._VETO_TERMS`; fixed by
+  adding the specific statistical vocabulary it did use.
+- **Measured coverage improvement**, cold cache, real HTTP API, three
+  pathologies: 2/4, 2/4, 3/4 methods got a figure (was 0/4 before the
+  User-Agent fix, and near-zero before this round entirely). PMC is still
+  preferred and still wins when it has something (verified: a genuine PMC
+  figure was returned ahead of Wikimedia for "Resistance training" and
+  "Pelvic floor muscle training" once the composite was working).
+
+### Known limits, accepted (this round)
+
+- Coverage is measured, not universal — roughly half of methods still show
+  no figure at all. That is treated as correct behavior, not a bug: no
+  illustration is always preferable to a wrong one.
+- The caption is shown verbatim specifically so a residual mismatch (an
+  illustration that is topically close but not quite right) is visible to
+  the clinician rather than hidden behind a generic label.
+
 ## 9. What the live runs changed
 
 Everything below was found by running the feature against the real PubMed,
