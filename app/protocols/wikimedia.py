@@ -67,6 +67,16 @@ _VETO_TERMS = (
     "aircraft", "engine", "bearing", "shaft", "railway", "locomotive",
     "turbine", "circuit", "algorithm", "coat of arms", "flag of",
     "logo", "map of", "stamp", "banknote", "coin", "seal of",
+    # "(IA " marks a book/document scan bulk-uploaded from the Internet
+    # Archive. Every one of these encountered while measuring this module
+    # was either a scanned historical document (irrelevant regardless of
+    # which words it happens to contain) or, once, a photographed page from
+    # an 1905 book that used "eccentric" to mean an odd person rather than
+    # a training method — "Opie Read in the Ozarks, including many of the
+    # rich, rare, quaint, eccentric ... sayings of the natives ...". A
+    # clinical vocabulary match cannot be trusted against an antique-book
+    # scan, whatever the word.
+    "(ia ",
 )
 
 
