@@ -83,6 +83,16 @@ _VETO_TERMS = (
     "aircraft", "engine", "bearing", "shaft", "railway", "locomotive",
     "turbine", "circuit", "algorithm", "coat of arms", "flag of",
     "logo", "map of", "stamp", "banknote", "coin", "seal of",
+    # "Shockwave therapy" names both an orthopedic treatment (ESWT, for
+    # tendinopathy) and an unrelated cardiology procedure (for ischaemia).
+    # Live finding: a musculoskeletal search returned a cardiac-shockwave
+    # photo as its only surviving candidate — the correct orthopedic hit
+    # used the abbreviation "ESWT" and never matched the literal word
+    # "shockwave" at all, so nothing else was left to outrank the wrong
+    # organ. Vetoing the cardiology vocabulary directly is more reliable
+    # here than trying to enumerate every clinical abbreviation.
+    "cardiac", "cardiology", "myocardial", "coronary", "angina",
+    "intracorporeal cardiac",
     # "(IA " marks a book/document scan bulk-uploaded from the Internet
     # Archive. Every one of these encountered while measuring this module
     # was either a scanned historical document (irrelevant regardless of
