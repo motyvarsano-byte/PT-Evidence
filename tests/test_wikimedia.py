@@ -10,6 +10,8 @@ measured live, a plain search for "eccentric loading" returns an engineering
 paper on helical springs before anything about exercise, and results include
 un-displayable files (PDF scans, .webm video clips) alongside real photos.
 """
+import urllib.parse
+
 import pytest
 
 from app.protocols.wikimedia import (
