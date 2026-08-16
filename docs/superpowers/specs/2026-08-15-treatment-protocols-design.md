@@ -139,7 +139,8 @@ be a worse failure than showing nothing:
 | `app/protocols/grounding.py` | Deterministic verification. **No LLM, no network.** | models |
 | `app/protocols/extractor.py` | One grounded Gemini extraction per study; cache | models, grounding, store |
 | `app/protocols/cluster.py` | Intervention-name normalization and merging | models |
-| `app/protocols/figures.py` | Open-i client, caption scoring, PMC license lookup | models |
+| `app/protocols/figures.py` | Open-i client, caption scoring, PMC license lookup, `CompositeFigureSource` (§10) | models |
+| `app/protocols/wikimedia.py` | Non-academic fallback illustration source (§10) | figures (`topic_terms`), models |
 | `app/protocols/service.py` | Orchestration: studies → panel payload | all of the above |
 
 `app/summarizer.py` is not modified. The existing pipeline, validator and
