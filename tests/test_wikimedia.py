@@ -180,14 +180,16 @@ def source(pages=None, exc=None, **kw):
 
 
 def test_find_figure_returns_the_best_result(monkeypatch):
-    src = source(pages=[{"title": "File:Eccentric Exercise.png", "license": "CC0"}])
+    src = source(pages=[{"title": "File:Eccentric Exercise.png", "license": "CC0",
+                         "url": "https://upload.wikimedia.org/thumb.png"}])
     figure = src.find_figure("achilles tendinopathy", "eccentric loading")
     assert figure is not None
     assert figure.is_academic is False
 
 
 def test_find_figure_returns_none_when_nothing_qualifies():
-    src = source(pages=[{"title": "File:Unrelated.jpg", "license": "CC0"}])
+    src = source(pages=[{"title": "File:Unrelated.jpg", "license": "CC0",
+                         "url": "https://upload.wikimedia.org/thumb.jpg"}])
     assert src.find_figure("achilles tendinopathy", "eccentric loading") is None
 
 
