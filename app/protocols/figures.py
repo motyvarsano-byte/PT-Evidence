@@ -91,6 +91,12 @@ _VETO_TERMS = (
     "risk ratio", "hazard ratio", "effect size", "pooled", "heterogeneity",
     "subgroup analysis", "sensitivity analysis", "sucra", "network meta",
     "p value", "p-value", "regression", "correlation", "roc analysis",
+    # Caught live 2026-08-16: a results bar chart captioned "Summary of
+    # incontinence outcomes for different combinations of physical
+    # therapy... statistically significant (black) and non-significant
+    # (grey) measures" named no chart-type word already on this list.
+    "statistically significant", "non-significant", "summary of outcomes",
+    "number of positive",
     # Administrative figures that mention a "protocol" and would otherwise
     # score as treatment vocabulary.
     "flow_", "funding", "ethics approval", "trial registration",
