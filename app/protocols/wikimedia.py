@@ -277,9 +277,14 @@ class WikimediaFigureSource:
         if not required:
             return None
 
-        candidates = sorted(
-            dict.fromkeys([*names, intervention]), key=lambda n: len(n.split())
-        )
+        seen_keys: set[str] = set()
+        deduped: list[str] = []
+        for name in [*names, intervention]:
+            key = normalize(name)
+            if key and key not in seen_keys:
+                seen_keys.add(key)
+                deduped.append(name)
+        candidates = sorted(deduped, key=lambda n: len(n.split()))
         for query in candidates[:MAX_QUERY_ATTEMPTS]:
             items = self.search(query)
             figure = select_figure(items, required, exclude_ids=exclude_ids)
