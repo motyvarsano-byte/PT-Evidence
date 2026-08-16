@@ -53,12 +53,19 @@ def build_app():
     )
     summarizer = build_summarizer(store)
     extractor = build_extractor(store)
+    # PMC first (an academic figure, when one exists); Wikimedia Commons only
+    # when PMC has nothing to show. Every Wikimedia figure is labelled as
+    # such (Figure.is_academic=False) — never presented as if from a study.
+    figure_source = CompositeFigureSource(
+        primary=OpenIFigureSource(),
+        fallback=WikimediaFigureSource(),
+    )
     return create_app(
         store=store,
         pubmed=pubmed,
         summarizer=summarizer,
         extractor=extractor,
-        figure_source=OpenIFigureSource(),
+        figure_source=figure_source,
     )
 
 
