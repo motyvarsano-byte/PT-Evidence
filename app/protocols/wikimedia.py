@@ -151,7 +151,7 @@ def select_figure(
         source_id=title,
         image_url=best["url"],
         caption=display,
-        article_url=COMMONS_FILE_BASE + urllib.parse.quote(title.replace(" ", "_")),
+        article_url=COMMONS_FILE_BASE + urllib.parse.quote(title.replace(" ", "_"), safe=":"),
         license=best.get("license"),
         from_result_set=False,
         has_steps=has_step_markers(title),
