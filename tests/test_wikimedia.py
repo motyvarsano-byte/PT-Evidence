@@ -278,6 +278,36 @@ def test_book_scans_are_vetoed_regardless_of_vocabulary_match():
     assert score_item(p, required_terms={"eccentric"}) is None
 
 
+def test_excessively_long_titles_are_rejected_as_bibliographic_scans():
+    """Live finding: the SAME book was also uploaded by a different bot
+    under a numeric Flickr/BHL-style identifier with no '(IA ' marker —
+    'Opie Read in the Ozarks, including many of the rich, rare, quaint,
+    eccentric, ignorant and superstitious sayings of the natives of
+    Missouri and Arkansaw (1905) (14766353081).jpg', 177 characters — so a
+    single filename-pattern veto cannot be chased indefinitely. Measured
+    against real Commons results: legitimate modern clinical photo/diagram
+    titles top out around 93 characters ('Exercise-induced cardiac growth -
+    Cardiac remodeling from Aerobic and Resistance exercise.png'); antique
+    book-title dumps run far longer. A generous length cap catches the
+    whole category without needing to know every bot's naming convention."""
+    p = page(
+        "File:Opie Read in the Ozarks, including many of the rich, rare, "
+        "quaint, eccentric, ignorant and superstitious sayings of the "
+        "natives of Missouri and Arkansaw (1905) (14766353081).jpg"
+    )
+    assert score_item(p, required_terms={"eccentric"}) is None
+
+
+def test_a_realistically_long_but_legitimate_title_still_passes():
+    """The cap must not be so tight it rejects real, slightly verbose
+    photo titles — this one (93 characters) was a genuine Commons hit."""
+    p = page(
+        "File:Exercise-induced cardiac growth - Cardiac remodeling from "
+        "Aerobic and Resistance exercise.png"
+    )
+    assert score_item(p, required_terms={"exercise"}) is not None
+
+
 # --------------------------------------------------- multi-candidate query
 
 
