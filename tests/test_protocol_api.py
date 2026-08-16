@@ -239,6 +239,28 @@ def test_a_failed_lookup_is_not_remembered_as_no_figure_existing(store):
     assert recovered["source_id"] == "4981065"
 
 
+def test_a_non_academic_figure_is_labelled_all_the_way_to_the_json(store):
+    """The whole point of the fallback: when it's used, the client must be
+    able to tell — the label survives serialization unaltered."""
+    illustration = Figure(
+        source_id="File:Eccentric Exercise.png",
+        image_url="https://upload.wikimedia.org/thumb.png",
+        caption="Eccentric Exercise",
+        article_url="https://commons.wikimedia.org/wiki/File:Eccentric_Exercise.png",
+        license="CC BY-SA 4.0",
+        is_academic=False,
+        source_name="Wikimedia Commons",
+    )
+    pairs = [(article("1"), "Randomized Controlled Trial")]
+    figure = figure_for_method(store, FakeExtractor({"1": [rec("1")]}),
+                               FakeFigures(illustration), pairs, "achilles",
+                               "Eccentric loading")
+
+    assert figure["is_academic"] is False
+    assert figure["source_name"] == "Wikimedia Commons"
+    assert figure["source_id"] == "File:Eccentric Exercise.png"
+
+
 def test_the_same_figure_is_never_shown_under_two_methods(store):
     """Regression: splitting figures onto their own request gave each lookup
     a fresh, empty "already used" set, so the panel-wide de-duplication
