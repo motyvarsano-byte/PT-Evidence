@@ -140,6 +140,8 @@ def score_item(raw: dict, required_terms: set[str]) -> int | None:
     title = raw.get("title") or ""
     if not _is_image_file(title):
         return None
+    if len(_clean_title(title)) > _MAX_TITLE_LENGTH:
+        return None
     if _has_veto(title):
         return None
     if not raw.get("url"):
