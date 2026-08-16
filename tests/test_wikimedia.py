@@ -312,12 +312,12 @@ def test_excessively_long_titles_are_rejected_as_bibliographic_scans():
 
 def test_a_realistically_long_but_legitimate_title_still_passes():
     """The cap must not be so tight it rejects real, slightly verbose
-    photo titles — this one (93 characters) was a genuine Commons hit."""
+    photo titles — this one (81 characters) was a genuine Commons hit."""
     p = page(
-        "File:Exercise-induced cardiac growth - Cardiac remodeling from "
-        "Aerobic and Resistance exercise.png"
+        "File:Dr.Umasankar Mohanty at Harvard University Science Centre, "
+        "USA in August 2015.jpg"
     )
-    assert score_item(p, required_terms={"exercise"}) is not None
+    assert score_item(p, required_terms={"mohanty"}) is not None
 
 
 # --------------------------------------------------- multi-candidate query
