@@ -77,6 +77,18 @@ def test_a_file_without_a_usable_url_is_rejected():
     assert score_item(p, required_terms={"needling"}) is None
 
 
+def test_cardiac_shockwave_therapy_is_vetoed_for_a_musculoskeletal_query():
+    """Live finding: 'shockwave therapy' is used in both cardiology (for
+    ischaemia) and orthopedics (ESWT for tendinopathy). A search for the PT
+    method returned 'Intracorporeal Cardiac Shockwave Therapy.jpg' as its
+    ONLY passing candidate — not because it ranked highest, but because the
+    genuinely relevant hit ('ESWT for lateral epicondylitis.jpg') uses the
+    abbreviation and never matched the literal word 'shockwave' at all, so
+    nothing else survived the gate to outrank the wrong organ."""
+    p = page("File:Intracorporeal Cardiac Shockwave Therapy.jpg")
+    assert score_item(p, required_terms={"shockwave", "shock", "wave"}) is None
+
+
 def test_only_one_matching_term_out_of_several_required_still_qualifies():
     """ANY match, not ALL — 'Kinesio Taping.jpg' should qualify on 'taping'
     alone even though it doesn't say 'kinesio' the way the study did... the
