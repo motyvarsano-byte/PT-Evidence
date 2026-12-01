@@ -23,7 +23,7 @@ def load_dotenv(path: Path) -> None:
     """Tiny .env loader: KEY=VALUE lines, no quoting rules, env wins."""
     if not path.exists():
         return
-    for line in path.read_text(encoding="utf-8").splitlines():
+    for line in path.read_text(encoding="utf-8-sig").splitlines():
         line = line.strip()
         if not line or line.startswith("#") or "=" not in line:
             continue
@@ -49,7 +49,7 @@ def build_app():
     store = Store(data_dir / "pt_evidence.db")
     pubmed = PubMedClient(
         tool="pt-evidence",
-        email=os.environ.get("PT_EVIDENCE_EMAIL", "motyvarsano@gmail.com"),
+        email=os.environ.get("PT_EVIDENCE_EMAIL") or None,
     )
     summarizer = build_summarizer(store)
     extractor = build_extractor(store)

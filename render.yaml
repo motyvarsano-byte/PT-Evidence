@@ -18,7 +18,7 @@ services:
     # Render provides the port to bind on via the $PORT variable.
     startCommand: "uvicorn run:app --host 0.0.0.0 --port $PORT"
     # Render pings this path to confirm the service is healthy.
-    healthCheckPath: /api/status
+    healthCheckPath: /healthz
     autoDeploy: true
     envVars:
       # Pin the Python version (matches local development).

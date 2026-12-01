@@ -16,6 +16,10 @@ from .parser import parse_efetch_xml
 
 EUTILS_BASE = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils"
 
+# Longest pause honoured from a Retry-After header, so a hostile or broken
+# value cannot hold a web request open for minutes.
+MAX_RETRY_WAIT = 10.0
+
 # Physical-therapy / rehabilitation relevance terms (PRD §3.2 query parsing).
 _PT_RELEVANCE_TERMS = [
     '"physical therapy"',
@@ -35,7 +39,14 @@ def build_search_term(query: str, pt_relevance: bool = True) -> str:
 
 
 def parse_esearch_json(payload: dict) -> list[str]:
-    return list(payload.get("esearchresult", {}).get("idlist", []))
+    # NCBI reports some failures (rate limit, bad parameters) as a JSON body
+    # with an error key rather than an empty idlist. Treating that as "no
+    # results" would be cached by the pipeline and shown as an empty search.
+    result = payload.get("esearchresult", {})
+    error = payload.get("error") or result.get("ERROR")
+    if error:
+        raise RuntimeError(f"NCBI esearch returned an error: {error}")
+    return list(result.get("idlist", []))
 
 
 def _years_back(now: date, years: int) -> date:
@@ -99,6 +110,16 @@ class PubMedClient:
             params["api_key"] = self.api_key
         return params
 
+    @staticmethod
+    def _retry_wait(response, attempt: int) -> float:
+        wait = 0.5 * (attempt + 1)
+        retry_after = (getattr(response, "headers", None) or {}).get("Retry-After")
+        try:
+            wait = max(wait, float(retry_after))
+        except (TypeError, ValueError):
+            pass
+        return min(wait, MAX_RETRY_WAIT)
+
     def _get(self, endpoint: str, params: dict) -> requests.Response:
         merged = {**self._common_params(), **params}
         last_exc: Exception | None = None
@@ -109,12 +130,15 @@ class PubMedClient:
                 )
                 resp.raise_for_status()
                 return resp
-            except requests.RequestException as exc:  # transient network/5xx
+            except requests.RequestException as exc:  # transient network/5xx/429
                 last_exc = exc
-                time.sleep(0.5 * (attempt + 1))
-        raise RuntimeError(
-            f"NCBI {endpoint} failed after {self.max_retries} attempts: {last_exc}"
-        )
+                response = getattr(exc, "response", None)
+                status = getattr(response, "status_code", None)
+                if status is not None and 400 <= status < 500 and status != 429:
+                    break  # a bad request will not succeed on retry
+                if attempt < self.max_retries - 1:
+                    time.sleep(self._retry_wait(response, attempt))
+        raise RuntimeError(f"NCBI {endpoint} failed: {last_exc}")
 
     def esearch(
         self,

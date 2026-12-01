@@ -12,6 +12,13 @@ import xml.etree.ElementTree as ET
 from .models import Article
 
 _YEAR_RE = re.compile(r"(18|19|20)\d{2}")
+# ASCII digits only: str.isdigit() is also true for "²" or Arabic-Indic
+# digits, which int() then rejects.
+_DIGITS_RE = re.compile(r"[0-9]+")
+
+
+def _is_num(text: str | None) -> bool:
+    return bool(text) and _DIGITS_RE.fullmatch(text.strip()) is not None
 
 
 def parse_efetch_xml(xml_bytes: bytes) -> list[Article]:
@@ -71,10 +78,7 @@ def _year(article_el: ET.Element | None) -> int | None:
         medline = pubdate.findtext("./MedlineDate") or ""
         match = _YEAR_RE.search(medline)
         year_text = match.group(0) if match else None
-    try:
-        return int(year_text) if year_text else None
-    except ValueError:
-        return None
+    return int(year_text) if _is_num(year_text) else None
 
 
 _MONTHS = {
@@ -87,7 +91,7 @@ def _month_num(text: str | None) -> int:
     if not text:
         return 1
     text = text.strip()
-    if text.isdigit():
+    if _is_num(text):
         num = int(text)
         return num if 1 <= num <= 12 else 1
     return _MONTHS.get(text[:3].lower(), 1)
@@ -101,8 +105,8 @@ def _pub_date(article_el: ET.Element | None) -> str:
     ad = article_el.find("./ArticleDate")
     if ad is not None:
         year, month, day = ad.findtext("./Year"), ad.findtext("./Month"), ad.findtext("./Day")
-        if year and year.isdigit():
-            return f"{int(year):04d}-{_month_num(month):02d}-{int(day) if day and day.isdigit() else 1:02d}"
+        if _is_num(year):
+            return f"{int(year):04d}-{_month_num(month):02d}-{int(day) if _is_num(day) else 1:02d}"
     pubdate = article_el.find("./Journal/JournalIssue/PubDate")
     if pubdate is None:
         return ""
@@ -112,8 +116,10 @@ def _pub_date(article_el: ET.Element | None) -> str:
         year_text = match.group(0) if match else None
     if not year_text:
         return ""
+    if not _is_num(year_text):
+        return ""
     day_text = pubdate.findtext("./Day")
-    day = int(day_text) if day_text and day_text.isdigit() else 1
+    day = int(day_text) if _is_num(day_text) else 1
     return f"{int(year_text):04d}-{_month_num(pubdate.findtext('./Month')):02d}-{day:02d}"
 
 

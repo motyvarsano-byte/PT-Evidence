@@ -25,6 +25,9 @@ from .summarizer import Summarizer, summary_cache_key
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 FEED_STALE_HOURS = 24
 WINDOW_YEARS = 5
+HEALTH_PATH = "/healthz"
+# NCBI is queried over GET: an unbounded query becomes an unbounded URL.
+MAX_QUERY_LENGTH = 500
 
 # PRD Rule F: outright retraction is rejected before a record ever reaches
 # here (validator REJECT_RETRACTED); these are the weaker "should be flagged"
@@ -74,13 +77,19 @@ def _add_basic_auth(app: FastAPI) -> None:
 
     @app.middleware("http")
     async def require_basic_auth(request, call_next):
+        if request.url.path == HEALTH_PATH:
+            # Render's health probe cannot send credentials; /healthz
+            # returns a constant and exposes nothing.
+            return await call_next(request)
         scheme, _, credentials = request.headers.get("authorization", "").partition(" ")
         if scheme.lower() == "basic" and credentials:
             try:
                 supplied_user, _, supplied_pass = base64.b64decode(credentials).decode("utf-8").partition(":")
             except (ValueError, UnicodeDecodeError):
                 supplied_user = supplied_pass = ""
-            if secrets.compare_digest(supplied_user, username) and secrets.compare_digest(supplied_pass, password):
+            # Compare bytes: compare_digest raises TypeError on non-ASCII str,
+            # which used to turn a bad login attempt into a 500.
+            if secrets.compare_digest(supplied_user.encode("utf-8"), username.encode("utf-8")) and                     secrets.compare_digest(supplied_pass.encode("utf-8"), password.encode("utf-8")):
                 return await call_next(request)
         return challenge
 
@@ -124,6 +133,10 @@ def create_app(
 ) -> FastAPI:
     app = FastAPI(title="PT Evidence", docs_url=None, redoc_url=None)
     _add_basic_auth(app)
+
+    @app.get(HEALTH_PATH)
+    def healthz():
+        return {"ok": True}
 
     @app.get("/api/status")
     def status():
@@ -170,7 +183,7 @@ def create_app(
         }
 
     @app.get("/api/search")
-    def search(q: str, evidence_class: str | None = None):
+    def search(q: str = Query(max_length=MAX_QUERY_LENGTH), evidence_class: str | None = None):
         query = q.strip()
         if not query:
             raise HTTPException(status_code=400, detail="Search query is required.")
@@ -196,7 +209,7 @@ def create_app(
         }
 
     @app.get("/api/protocol")
-    def protocol(q: str):
+    def protocol(q: str = Query(max_length=MAX_QUERY_LENGTH)):
         """Evidence-based treatment methods and exercises for a pathology.
 
         Built from the same validated records `/api/search` returns — this
@@ -221,7 +234,10 @@ def create_app(
         return build_panel(store, extractor, figure_source, result.articles, query)
 
     @app.get("/api/protocol/figure")
-    def protocol_figure(q: str, method: str):
+    def protocol_figure(
+        q: str = Query(max_length=MAX_QUERY_LENGTH),
+        method: str = Query(max_length=MAX_QUERY_LENGTH),
+    ):
         """One treatment method's source figure, on its own request.
 
         Open-i is the least reliable dependency here — a single lookup was

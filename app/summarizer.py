@@ -33,6 +33,10 @@ from .store import Store
 DEFAULT_MODEL = os.environ.get("PT_EVIDENCE_MODEL", "gemini-3.5-flash-lite")
 PROMPT_VERSION = "2"
 
+# The SDK sets no request timeout of its own; one hung call would hold the
+# request (and a worker thread) open indefinitely.
+REQUEST_TIMEOUT_MS = 25_000
+
 # The ten clinical sections required by the PRD, plus the short card takeaway.
 SUMMARY_FIELDS = [
     "takeaway",
@@ -241,6 +245,7 @@ class Summarizer:
                 response_schema=SUMMARY_SCHEMA,
                 temperature=0.0,
                 max_output_tokens=4096,
+                http_options=types.HttpOptions(timeout=REQUEST_TIMEOUT_MS),
                 # Reasoning tokens are charged against max_output_tokens on
                 # a thinking model, and a long abstract could spend nearly
                 # the whole budget thinking — leaving the JSON answer
