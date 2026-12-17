@@ -29,6 +29,7 @@ Measured live on 2026-08-16, and the design follows from the measurements:
 """
 from __future__ import annotations
 
+import os
 import re
 import threading
 import time
@@ -60,7 +61,7 @@ MAX_QUERY_ATTEMPTS = 3
 # replaying the exact same request with and without this header — the
 # generic `python-requests/...` UA gets 403 Forbidden, an identified one
 # gets 200. The same courtesy `PubMedClient` already extends to NCBI.
-DEFAULT_USER_AGENT = "pt-evidence/1.0 (contact: motyvarsano@gmail.com)"
+DEFAULT_USER_AGENT = "pt-evidence/1.0 (contact: " + os.environ.get("PT_EVIDENCE_CONTACT_EMAIL", "contact@example.invalid") + ")"
 
 _IMAGE_EXTENSIONS = (".jpg", ".jpeg", ".png", ".svg", ".gif", ".webp")
 

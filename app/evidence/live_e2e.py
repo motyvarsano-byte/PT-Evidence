@@ -9,6 +9,7 @@ Run:  python -m app.evidence.live_e2e
 """
 from __future__ import annotations
 
+import os
 import sys
 import time
 from collections import Counter
@@ -17,7 +18,7 @@ from datetime import date
 from .pubmed_client import PubMedClient
 from .validator import validate_batch
 
-CONTACT_EMAIL = "motyvarsano@gmail.com"
+CONTACT_EMAIL = os.environ.get("PT_EVIDENCE_CONTACT_EMAIL", "contact@example.invalid")
 
 QUERIES = {
     "Orthopedics": [
