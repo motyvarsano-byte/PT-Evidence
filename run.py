@@ -44,8 +44,9 @@ def build_app():
     from app.store import Store
     from app.summarizer import build_summarizer
 
-    data_dir = ROOT / "data"
-    data_dir.mkdir(exist_ok=True)
+    # Vercel's filesystem is read-only except /tmp.
+    data_dir = Path("/tmp/pt-evidence") if os.environ.get("VERCEL") else ROOT / "data"
+    data_dir.mkdir(parents=True, exist_ok=True)
     store = Store(data_dir / "pt_evidence.db")
     pubmed = PubMedClient(
         tool="pt-evidence",
